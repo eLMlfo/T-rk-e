@@ -19,7 +19,7 @@ import kotlin.math.abs
  */
 class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
     private val dir = File(context.applicationContext.filesDir, "tts-clones").apply { mkdirs() }
-    private val prefs = context.applicationContext.getSharedPreferences("voice-clone", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("voice-clone-2", Context.MODE_PRIVATE)
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var lineCounter = 0
     /** Son replik başlangıcı (sonraki replik gelince öncekinin kaydı orada biter). */
@@ -28,6 +28,12 @@ class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
     init {
         // Eski replik kayıtları birikmesin.
         dir.listFiles()?.filter { it.name.startsWith("l_") }?.forEach { it.delete() }
+        // Önceki sürüm kayıtları cinsiyet denetimi olmadan alınmıştı (erkeğe kadın sesi): bir kez silinir.
+        val old = context.applicationContext.getSharedPreferences("voice-clone", Context.MODE_PRIVATE)
+        if (old.all.isNotEmpty()) {
+            old.all.values.filterIsInstance<String>().forEach { File(dir, "$it.wav").delete() }
+            old.edit().clear().apply()
+        }
     }
 
     /**
