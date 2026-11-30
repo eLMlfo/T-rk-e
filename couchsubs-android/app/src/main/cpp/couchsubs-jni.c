@@ -422,6 +422,120 @@ typedef struct {
 	jmethodID on_event;
 } cs_session;
 
+/* --- Oyun sesi (Opus), son birkaç saniye ---
+ * Dublajda karakterin sesini ve repliğin tonunu oyundaki asıl sesten kopyalamak için: Remote Play'in ses akışı
+ * çözülmeden (Opus paketleri) halka arabellekte tutulur; Kotlin yalnız gerektiğinde ister ve kendisi çözer. */
+#define CS_AUDIO_SLOTS 1600
+#define CS_AUDIO_MAX_PACKET 1400
+typedef struct {
+	pthread_mutex_t mutex;
+	uint64_t ts[CS_AUDIO_SLOTS];
+	uint16_t len[CS_AUDIO_SLOTS];
+	uint8_t data[CS_AUDIO_SLOTS][CS_AUDIO_MAX_PACKET];
+	int next;
+	int count;
+	uint32_t channels, rate, frame_size;
+} cs_audio_ring;
+
+static cs_audio_ring cs_audio = { .mutex = PTHREAD_MUTEX_INITIALIZER };
+
+static uint64_t cs_now_ms(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+}
+
+static void cs_audio_reset(void)
+{
+	pthread_mutex_lock(&cs_audio.mutex);
+	cs_audio.next = 0;
+	cs_audio.count = 0;
+	pthread_mutex_unlock(&cs_audio.mutex);
+}
+
+static void cs_audio_header(ChiakiAudioHeader *header, void *user)
+{
+	(void)user;
+	pthread_mutex_lock(&cs_audio.mutex);
+	cs_audio.channels = header->channels;
+	cs_audio.rate = header->rate;
+	cs_audio.frame_size = header->frame_size;
+	pthread_mutex_unlock(&cs_audio.mutex);
+}
+
+static void cs_audio_frame(uint8_t *buf, size_t size, void *user)
+{
+	(void)user;
+	if(!buf || size == 0 || size > CS_AUDIO_MAX_PACKET)
+		return;
+	pthread_mutex_lock(&cs_audio.mutex);
+	int slot = cs_audio.next;
+	cs_audio.ts[slot] = cs_now_ms();
+	cs_audio.len[slot] = (uint16_t)size;
+	memcpy(cs_audio.data[slot], buf, size);
+	cs_audio.next = (slot + 1) % CS_AUDIO_SLOTS;
+	if(cs_audio.count < CS_AUDIO_SLOTS)
+		cs_audio.count++;
+	pthread_mutex_unlock(&cs_audio.mutex);
+}
+
+/* [fromMs, toMs] (CLOCK_MONOTONIC, SystemClock.uptimeMillis değil elapsedRealtime da değil: Kotlin nowMs() ile aynı
+ * saat) arasındaki paketler: int kanallar, int örnekleme, int kare boyu, sonra her paket için long zaman, int uzunluk,
+ * baytlar. Paket yoksa null. */
+JNIEXPORT jbyteArray JNICALL JNI_FCN(audioSnapshot)(JNIEnv *env, jclass cls, jlong from_ms, jlong to_ms)
+{
+	(void)cls;
+	pthread_mutex_lock(&cs_audio.mutex);
+	size_t total = 12;
+	int first = (cs_audio.next - cs_audio.count + CS_AUDIO_SLOTS) % CS_AUDIO_SLOTS;
+	int picked = 0;
+	for(int i = 0; i < cs_audio.count; i++)
+	{
+		int slot = (first + i) % CS_AUDIO_SLOTS;
+		if((jlong)cs_audio.ts[slot] < from_ms || (jlong)cs_audio.ts[slot] > to_ms)
+			continue;
+		total += 12 + cs_audio.len[slot];
+		picked++;
+	}
+	jbyteArray result = NULL;
+	uint8_t *out = picked ? malloc(total) : NULL;
+	if(out)
+	{
+		size_t at = 0;
+		uint32_t head[3] = { htonl(cs_audio.channels), htonl(cs_audio.rate), htonl(cs_audio.frame_size) };
+		memcpy(out, head, 12);
+		at = 12;
+		for(int i = 0; i < cs_audio.count; i++)
+		{
+			int slot = (first + i) % CS_AUDIO_SLOTS;
+			if((jlong)cs_audio.ts[slot] < from_ms || (jlong)cs_audio.ts[slot] > to_ms)
+				continue;
+			uint64_t ts = cs_audio.ts[slot];
+			uint32_t hi = htonl((uint32_t)(ts >> 32)), lo = htonl((uint32_t)ts), len = htonl(cs_audio.len[slot]);
+			memcpy(out + at, &hi, 4); memcpy(out + at + 4, &lo, 4); memcpy(out + at + 8, &len, 4);
+			memcpy(out + at + 12, cs_audio.data[slot], cs_audio.len[slot]);
+			at += 12 + cs_audio.len[slot];
+		}
+	}
+	pthread_mutex_unlock(&cs_audio.mutex);
+	if(out)
+	{
+		result = (*env)->NewByteArray(env, (jsize)total);
+		if(result)
+			(*env)->SetByteArrayRegion(env, result, 0, (jsize)total, (const jbyte *)out);
+		free(out);
+	}
+	return result;
+}
+
+/* Kotlin'deki ses zamanlarıyla aynı saat (CLOCK_MONOTONIC, ms). */
+JNIEXPORT jlong JNICALL JNI_FCN(audioNowMs)(JNIEnv *env, jclass cls)
+{
+	(void)env; (void)cls;
+	return (jlong)cs_now_ms();
+}
+
 static int cs_quit_reason(ChiakiQuitReason reason)
 {
 	switch(reason)
@@ -554,7 +668,9 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	info.video_profile_auto_downgrade = true;
 	info.enable_keyboard = false;
 	info.enable_dualsense = false;
-	info.audio_video_disabled = CHIAKI_AUDIO_DISABLED;
+	/* Ses açık: dublajda karakterin sesi ve repliğin tonu oyundaki asıl sesten kopyalanır (ayrı bir akış, TV'deki ses
+	 * etkilenmez). Ses paketleri yalnız arabelleğe alınır, telefonda çalınmaz. */
+	info.audio_video_disabled = CHIAKI_NONE_DISABLED;
 	info.auto_regist = false;
 	info.holepunch_session = NULL;
 	info.rudp_sock = NULL;
@@ -573,6 +689,9 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	}
 	chiaki_session_set_event_cb(&session->session, cs_session_event, session);
 	chiaki_session_set_video_sample_cb(&session->session, couchsubs_video_decoder_video_sample, &session->decoder);
+	cs_audio_reset();
+	ChiakiAudioSink audio_sink = { .user = session, .header_cb = cs_audio_header, .frame_cb = cs_audio_frame };
+	chiaki_session_set_audio_sink(&session->session, &audio_sink);
 	ChiakiCtrlDisplaySink display_sink = { .user = session, .cantdisplay_cb = cs_session_cant_display };
 	chiaki_session_ctrl_set_display_sink(&session->session, &display_sink);
 	err = chiaki_session_start(&session->session);

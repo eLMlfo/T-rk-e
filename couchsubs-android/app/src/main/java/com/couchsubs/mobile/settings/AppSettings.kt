@@ -172,6 +172,11 @@ class AppSettings(context: Context) : AreaStore {
         get() = prefs.getInt("voiceEngine", 0)
         set(value) = prefs.edit().putInt("voiceEngine", value).apply()
 
+    /** Oyundaki asıl seslerden dublaj (telefon içi motorla): 0 kapalı, 1 karakterin kendi sesi, 2 birebir duygu. */
+    var voiceClone: Int
+        get() = prefs.getInt("voiceClone", 1)
+        set(value) = prefs.edit().putInt("voiceClone", value).apply()
+
     /** Konuşan adı olan satırlarda her karakter kendi sesi ve tonuyla okunur. */
     var voiceCharacters: Boolean
         get() = prefs.getBoolean("voiceCharacters", true)

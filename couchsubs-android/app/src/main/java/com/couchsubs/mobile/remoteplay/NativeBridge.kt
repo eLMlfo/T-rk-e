@@ -69,4 +69,8 @@ object NativeBridge {
     @JvmStatic external fun sessionSetLoginPin(ptr: Long, pin: ByteArray): Int
     @JvmStatic external fun sessionErrors(ptr: Long): String?
     @JvmStatic external fun sessionFrames(ptr: Long): Long
+    /** Oyun sesinin [fromMs, toMs] arasındaki Opus paketleri (bkz. GameAudio); yoksa null. */
+    @JvmStatic external fun audioSnapshot(fromMs: Long, toMs: Long): ByteArray?
+    /** Ses paketlerinin zaman damgalarıyla aynı saat (ms). */
+    @JvmStatic external fun audioNowMs(): Long
 }

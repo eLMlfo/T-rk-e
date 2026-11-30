@@ -49,11 +49,15 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         /** 0 telefon, 1 Gemini hızlı, 2 Gemini en kaliteli, 3 telefon içi yapay zekâ (internetsiz, Pocket TTS Turkish). */
         val engine: Int
         val geminiKey: String?
+        /** Oyundaki asıl seslerden: 0 kapalı, 1 karakterin kendi sesi (anında), 2 birebir duygu (asıl repliğin arkasından). */
+        val clone: Int
     }
 
     private class Line(
         val speaker: String?, val text: String, val source: String, val game: String?, val context: List<String>,
         val newTurn: Boolean = false,
+        /** Oyun sesi saatinde repliğin tahmini başlangıcı (0: bilinmiyor). */
+        val startMs: Long = 0,
     ) {
         val at: Long = SystemClock.elapsedRealtime()
         /** Yapay zekâ sesinin PCM'i üretildikçe buraya yazılır. */
@@ -79,6 +83,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     /** Telefon içi motor: işlemciyi paylaşmasın diye cümleler tek tek (sıradaki, çalan sırasında hazırlanır). */
     private val localSynth = Executors.newSingleThreadExecutor()
     private val localCast = LocalCast(app)
+    private val clone = com.couchsubs.mobile.service.voice.VoiceClone(app).also { com.couchsubs.mobile.service.voice.VoiceClone.current = it }
     private val cast = CharacterCast(app) { settings.geminiKey?.takeIf { it.isNotBlank() } }
 
     // Telefon sesi
@@ -139,7 +144,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     }
 
     /** [source] oyundaki İngilizce satır (konuşan adı buradan alınır), [translation] Türkçesi, [game] paketin adı. */
-    fun say(source: String, translation: String, game: String? = null) {
+    fun say(source: String, translation: String, game: String? = null, latencyMs: Int? = null) {
         if (!running) return
         val now = SystemClock.elapsedRealtime()
         if (lastLineAt > 0) gapMs = gapMs * 0.6 + (now - lastLineAt).coerceIn(1_000L, 8_000L) * 0.4
@@ -150,7 +155,11 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         val line: Line
         synchronized(queueLock) {
             val dash = source.trimStart().let { it.startsWith("-") || it.startsWith("–") || it.startsWith("—") }
-            line = Line(speaker, text.trimStart('-', '–', '—', ' '), stripLabel(source), game, recent.toList(), dash)
+            // Replik, altyazının ekrana geldiği kareden biraz önce başlamıştır.
+            val audioNow = com.couchsubs.mobile.service.voice.GameAudio.nowMs()
+            val start = if (audioNow > 0) audioNow - (latencyMs ?: 300) - 250 else 0L
+            line = Line(speaker, text.trimStart('-', '–', '—', ' '), stripLabel(source), game, recent.toList(), dash, start)
+            if (settings.engine == 3 && settings.clone > 0 && start > 0) clone.lineStarted(speaker, start)
             recent.addLast((speaker?.let { "$it: " } ?: "") + stripLabel(source))
             while (recent.size > 3) recent.removeFirst()
             queue.addLast(line)
@@ -203,12 +212,19 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
 
     /** Telefon içi motor: duygu etiketi İngilizce asıl replikten, ses karakter kadrosundan. */
     private fun startLocal(line: Line) {
-        val voice = if (settings.characterVoices) localCast.voiceFor(line.speaker, line.newTurn) else "male_1"
+        val builtIn = if (settings.characterVoices) localCast.voiceFor(line.speaker, line.newTurn) else "male_1"
         val text = TurkishSpeech.prepare(line.text, TurkishSpeech.guess(line.source))
+        val mode = settings.clone
         line.requested = true
         localSynth.execute {
             try {
                 if (!line.cancelled && running) {
+                    // Oyundaki asıl ses: birebir duyguda bu repliğin kaydı, yoksa karakterin kayıtlı sesi, yoksa hazır ses.
+                    val voice = when {
+                        mode == 2 && line.startMs > 0 -> clone.lineVoice(line.startMs) ?: clone.characterVoice(line.speaker) ?: builtIn
+                        mode >= 1 -> clone.characterVoice(line.speaker) ?: builtIn
+                        else -> builtIn
+                    }
                     LocalTts.stream(text, voice, { line.cancelled || !running }) { chunk ->
                         synchronized(line.lock) { line.pcm.write(chunk); line.lock.notifyAll() }
                     }
@@ -354,19 +370,12 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         latch.await(20, TimeUnit.SECONDS)
     }
 
-    private fun speakerOf(text: String): String? {
-        val colon = text.indexOf(':')
-        if (colon !in 2..24) return null
-        val label = text.substring(0, colon).trim()
-        val letters = label.filter { it.isLetter() }
-        if (letters.isEmpty() || letters.any { it.isLowerCase() }) return null
-        return label.uppercase(Locale.ROOT)
-    }
+    /** Konuşan adı ("Jason: …", "JASON: …", "Old Man: …"): uygulamanın altyazı kurallarıyla (SpeakerPrefix). */
+    private fun speakerOf(text: String): String? =
+        com.couchsubs.mobile.core.SpeakerPrefix.split(text)?.name?.uppercase(Locale.ROOT)
 
-    private fun stripLabel(text: String): String {
-        val colon = text.indexOf(": ")
-        return (if (colon in 1..24 && speakerOf(text) != null) text.substring(colon + 2) else text).trim()
-    }
+    private fun stripLabel(text: String): String =
+        (com.couchsubs.mobile.core.SpeakerPrefix.split(text)?.body ?: text).trim()
 
     fun close() {
         running = false
@@ -374,6 +383,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         utteranceDone?.countDown()
         synth.shutdownNow()
         localSynth.shutdownNow()
+        clone.close()
         cast.close()
         runCatching { tts.stop(); tts.shutdown() }
         runCatching { track?.pause(); track?.flush(); track?.release() }

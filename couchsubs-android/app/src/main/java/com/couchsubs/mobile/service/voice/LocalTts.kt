@@ -347,7 +347,8 @@ object LocalTts {
         runCatching {
             val request = it.getInputStream().bufferedReader().readLine().orEmpty()
             val name = request.split(' ').getOrNull(1).orEmpty().trimStart('/')
-            val file = File(dir(), "voices/" + name.substringAfterLast('/'))
+            val bare = name.substringAfterLast('/').removeSuffix(".wav")
+            val file = VoiceClone.current?.file(bare) ?: File(dir(), "voices/" + name.substringAfterLast('/'))
             val out = it.getOutputStream()
             if (!name.endsWith(".wav") || !file.exists()) {
                 out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())

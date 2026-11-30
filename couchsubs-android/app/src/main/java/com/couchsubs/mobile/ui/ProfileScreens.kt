@@ -85,6 +85,7 @@ fun ProfileScreen(onBack: () -> Unit, onSettings: () -> Unit, onPairing: () -> U
     var voiceSpeed by remember { mutableStateOf(settings.voiceSpeed) }
     var voiceCharacters by remember { mutableStateOf(settings.voiceCharacters) }
     var voiceEngine by remember { mutableStateOf(settings.voiceEngine) }
+    var voiceClone by remember { mutableStateOf(settings.voiceClone) }
     var geminiSaved by remember { mutableStateOf(!settings.apiKey(EngineChoice.GEMINI).isNullOrBlank()) }
     var keyDialog by remember { mutableStateOf(false) }
     var voiceTest by remember { mutableStateOf<String?>(null) }
@@ -137,6 +138,11 @@ fun ProfileScreen(onBack: () -> Unit, onSettings: () -> Unit, onPairing: () -> U
                     voiceEngine = when (voiceEngine) { 0 -> 3; 3 -> 1; 1 -> 2; else -> 0 }
                     settings.voiceEngine = voiceEngine
                 }) },
+            { RowItem("Oyundaki asıl sesler", when (voiceClone) {
+                    1 -> "Karakter kendi sesiyle konuşur (anında). İlk repliklerde hazır ses, sonra oyuncunun sesi"
+                    2 -> "Birebir duygu: repliğin ilk saniyesini dinler, aynı tonla söyler (asıl repliğin arkasından)"
+                    else -> "Kapalı: hazır 6 ses"
+                }, onClick = { voiceClone = (voiceClone + 1) % 3; settings.voiceClone = voiceClone }) },
             { RowItem(stringResource(R.string.settings_voice_local_model), com.couchsubs.mobile.service.voice.LocalTts.describe(localState),
                 onClick = {
                     val tts = com.couchsubs.mobile.service.voice.LocalTts
