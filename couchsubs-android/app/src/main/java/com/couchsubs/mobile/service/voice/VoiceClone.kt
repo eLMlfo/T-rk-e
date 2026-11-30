@@ -17,7 +17,7 @@ import kotlin.math.abs
  * - Birebir duygu: repliğin ilk saniyesi dinlenir ve bu replik o kayıtla (aynı ton, aynı şiddet) seslendirilir;
  *   Türkçe, asıl repliğin hemen arkasından gelir.
  */
-class VoiceClone(context: Context) {
+class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
     private val dir = File(context.applicationContext.filesDir, "tts-clones").apply { mkdirs() }
     private val prefs = context.applicationContext.getSharedPreferences("voice-clone", Context.MODE_PRIVATE)
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
@@ -30,11 +30,17 @@ class VoiceClone(context: Context) {
         dir.listFiles()?.filter { it.name.startsWith("l_") }?.forEach { it.delete() }
     }
 
-    /** Karakterin kayıtlı sesi (dosya adı, uzantısız) ya da null. */
-    fun characterVoice(speaker: String?): String? {
+    /**
+     * Karakterin oyundan kopyalanan sesi (dosya adı, uzantısız) ya da null. [female] verilirse (bu replikte ölçülen ya da
+     * karakterin bilinen cinsiyeti) kaydın cinsiyeti tutmuyorsa kullanılmaz: erkeğe kadın sesi çıkmaz.
+     */
+    fun characterVoice(speaker: String?, female: Boolean? = null): String? {
         val key = speaker?.let(::key) ?: return null
         val name = prefs.getString("voice.$key", null) ?: return null
-        return name.takeIf { File(dir, "$it.wav").exists() }
+        if (!File(dir, "$name.wav").exists()) return null
+        val recorded = if (prefs.contains("female.$key")) prefs.getBoolean("female.$key", false) else null
+        if (female != null && recorded != null && female != recorded) return null
+        return name
     }
 
     /**
@@ -56,16 +62,25 @@ class VoiceClone(context: Context) {
             val end = minOf(startMs + 6_000, next - 100)
             if (end - startMs < 1_200) return
             val clip = GameAudio.clip(startMs, end) ?: return
-            if (clip.seconds < 1.2 || clip.voicedRatio < 0.45 || clip.rms < 1_200) return
-            // Daha uzun ve daha dolu örnek daha iyi ses verir: eskisinden kötüyse saklanmaz.
-            val score = minOf(clip.seconds, 6.0) * clip.voicedRatio
+            if (clip.seconds < 1.5 || clip.voicedRatio < 0.5 || clip.rms < 1_200) return
+            // Kayıttaki sesin cinsiyeti karakterinkiyle tutmalı: araya giren başka konuşmacı ya da müzik kaydedilmez.
+            val analysis = VoiceAnalysis.analyze(clip.pcm, GameAudio.OUT_RATE)
+            // Sakin eşiklerle ölçülür; belirsiz kayıt saklanmaz.
+            val female = analysis.female ?: return
+            val known = genderOf(key)
+            if (known != null && known != female) return
+            if (analysis.voicedRatio < 0.3) return
+            // Ses sık değişmesin: ilk iyi kayıt alınır, sonra yalnız belirgin şekilde daha iyisi gelirse (en çok 2 kez).
+            val score = minOf(clip.seconds, 6.0) * clip.voicedRatio * analysis.voicedRatio
             val old = prefs.getFloat("score.$key", 0f)
-            if (score < old * 0.85) return
-            val version = prefs.getInt("ver.$key", 0) + 1
+            val versions = prefs.getInt("ver.$key", 0)
+            if (old > 0 && (score < old * 1.4 || versions >= 3)) return
+            val version = versions + 1
             val name = "c_${abs(key.hashCode())}_$version"
             GameAudio.writeWav(clip, File(dir, "$name.wav"))
             prefs.getString("voice.$key", null)?.let { File(dir, "$it.wav").delete() }
-            prefs.edit().putString("voice.$key", name).putInt("ver.$key", version).putFloat("score.$key", score.toFloat()).apply()
+            prefs.edit().putString("voice.$key", name).putInt("ver.$key", version).putFloat("score.$key", score.toFloat())
+                .putBoolean("female.$key", female).apply()
             Log.i(TAG, "$key sesi güncellendi (${"%.1f".format(clip.seconds)} sn, puan ${"%.2f".format(score)})")
         } catch (error: Throwable) {
             Log.w(TAG, "örnek", error)
@@ -81,6 +96,14 @@ class VoiceClone(context: Context) {
         while (GameAudio.nowMs() < until) Thread.sleep(40)
         val clip = GameAudio.clip(startMs, until) ?: return null
         if (clip.seconds < 0.8 || clip.voicedRatio < 0.4 || clip.rms < 1_000) return null
+        val name = "l_${++lineCounter % 50}"
+        GameAudio.writeWav(clip, File(dir, "$name.wav"))
+        return "$name-$lineCounter"
+    }
+
+    /** Birebir duygu: bu repliğin zaten alınmış kaydını sesin örneği yapar. */
+    fun lineVoiceFrom(clip: GameAudio.Clip): String? {
+        if (clip.seconds < 0.6) return null
         val name = "l_${++lineCounter % 50}"
         GameAudio.writeWav(clip, File(dir, "$name.wav"))
         return "$name-$lineCounter"

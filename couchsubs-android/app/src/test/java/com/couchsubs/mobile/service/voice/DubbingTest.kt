@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package com.couchsubs.mobile.service.voice
+
+import com.couchsubs.mobile.core.GamePack
+import com.couchsubs.mobile.core.PackKey
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+
+/** Dublajın ses ölçümleri, metin hazırlığı ve sıradaki replik tahmini. */
+class DubbingTest {
+    private val rate = 24_000
+
+    /** Sesli konuşmaya benzer sinyal: temel frekans ve azalan harmonikler, hafif perde titremesi, istenen şiddet. */
+    private fun voice(f0: Double, seconds: Double, amplitude: Double, vibrato: Double = 0.02): ShortArray {
+        val n = (seconds * rate).toInt()
+        var phase = 0.0
+        return ShortArray(n) { i ->
+            val f = f0 * (1 + vibrato * sin(2 * PI * 5 * i / rate))
+            phase += 2 * PI * f / rate
+            var v = 0.0
+            for (h in 1..8) v += sin(h * phase) / h
+            (v * amplitude).toInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+
+    @Test fun maleAndFemalePitch() {
+        val male = VoiceAnalysis.analyze(voice(115.0, 1.0, 6000.0), rate)
+        val female = VoiceAnalysis.analyze(voice(225.0, 1.0, 6000.0), rate)
+        assertEquals(115.0, male.pitchHz, 8.0)
+        assertEquals(225.0, female.pitchHz, 12.0)
+        assertEquals(false, male.female)
+        assertEquals(true, female.female)
+    }
+
+    @Test fun shoutingManIsNotWoman() {
+        val calm = VoiceAnalysis.analyze(voice(120.0, 1.0, 3000.0), rate)
+        val shout = VoiceAnalysis.analyze(voice(205.0, 1.0, 12000.0), rate)
+        // Sakin eşikle kadın görünür ama olağan şiddetin çok üstünde: bağıran erkek olabilir, karar verilmez.
+        assertEquals(true, shout.female)
+        assertNull(shout.gender(calm.loudnessDb))
+    }
+
+    @Test fun silenceHasNoPitch() {
+        val result = VoiceAnalysis.analyze(ShortArray(rate), rate)
+        assertEquals(0.0, result.pitchHz, 0.0)
+        assertNull(result.female)
+    }
+
+    @Test fun louderAndHigherIsAngry() {
+        val usual = VoiceAnalysis.analyze(voice(120.0, 1.0, 3000.0), rate)
+        val shout = VoiceAnalysis.analyze(voice(160.0, 1.0, 12000.0), rate)
+        assertEquals(LocalEmotion.ANGRY, VoiceAnalysis.emotion(shout, usual, null, false))
+        assertEquals(LocalEmotion.SURPRISED, VoiceAnalysis.emotion(shout, usual, null, true))
+        assertEquals(LocalEmotion.HAPPY, VoiceAnalysis.emotion(shout, usual, LocalEmotion.HAPPY, false))
+        val quiet = VoiceAnalysis.analyze(voice(118.0, 1.0, 1000.0, vibrato = 0.0), rate)
+        assertEquals(LocalEmotion.CALM, VoiceAnalysis.emotion(quiet, usual, null, false))
+        val delivery = VoiceAnalysis.delivery(shout, usual)
+        assertTrue(delivery.gain > 1.5)
+        assertTrue(delivery.pitch > 1f)
+    }
+
+    @Test fun textEmotion() {
+        assertEquals(LocalEmotion.ANGRY, TurkishSpeech.guess("Get out of my car, now!"))
+        assertEquals(LocalEmotion.ANGRY, TurkishSpeech.guess("GET DOWN"))
+        assertEquals(LocalEmotion.SAD, TurkishSpeech.guess("I'm sorry. It's my fault."))
+        assertEquals(LocalEmotion.SURPRISED, TurkishSpeech.guess("What?!"))
+        assertNull(TurkishSpeech.guess("We go in through the back door."))
+        assertEquals(LocalEmotion.ANGRY, TurkishSpeech.guessTurkish("Siktir git buradan!"))
+        assertEquals(LocalEmotion.HAPPY, TurkishSpeech.guessTurkish("Başardık!"))
+    }
+
+    @Test fun textPreparation() {
+        assertEquals("[kızgın] arabaya bin, hemen!", TurkishSpeech.prepare("Arabaya bin, hemen!!", LocalEmotion.ANGRY))
+        assertEquals("bin iki yüz elli dolar.", TurkishSpeech.prepare("1.250 dolar.", null))
+        assertEquals("saat on dört otuz.", TurkishSpeech.prepare("Saat 14:30.", null))
+        assertEquals("yere yat!", TurkishSpeech.prepare("YERE YAT!", null))
+    }
+
+    @Test fun packKeepsConversationOrder() {
+        val lines = listOf("Hey, you ready?", "Yeah. Let's go.", "Stay close to me.", "Cops! Move!")
+        val turkish = listOf("Hey, hazır mısın?", "Evet. Gidelim.", "Yakınımda kal.", "Polis! Kımılda!")
+        val entries = lines.zip(turkish).joinToString(",") { (en, tr) -> "\"${PackKey.key(en)}\":\"$tr\"" }
+        val json = "{\"format\":1,\"id\":\"test\",\"title\":\"Test\",\"entries\":{$entries}}"
+        val pack = GamePack.decode(json.toByteArray(), "test")
+        assertEquals(listOf("Evet. Gidelim.", "Yakınımda kal."), pack.following(PackKey.keyNumber("Hey, you ready?")!!, 2))
+        assertEquals(listOf("Polis! Kımılda!"), pack.following(PackKey.keyNumber("Stay close to me.")!!, 2))
+        assertTrue(pack.following(PackKey.keyNumber("Cops! Move!")!!, 2).isEmpty())
+        assertFalse(pack.following(12345L, 1).isNotEmpty())
+    }
+}

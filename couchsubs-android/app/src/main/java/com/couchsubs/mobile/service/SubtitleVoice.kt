@@ -67,6 +67,9 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         @Volatile var failed = false
         @Volatile var cancelled = false
         @Volatile var started = false
+        /** Asıl repliğe göre çalma ayarı (perde, hız çarpanı). */
+        @Volatile var pitch = 1f
+        @Volatile var speedFactor = 1f
         val lock = Object()
     }
 
@@ -83,7 +86,10 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     /** Telefon içi motor: işlemciyi paylaşmasın diye cümleler tek tek (sıradaki, çalan sırasında hazırlanır). */
     private val localSynth = Executors.newSingleThreadExecutor()
     private val localCast = LocalCast(app)
-    private val clone = com.couchsubs.mobile.service.voice.VoiceClone(app).also { com.couchsubs.mobile.service.voice.VoiceClone.current = it }
+    private val clone = com.couchsubs.mobile.service.voice.VoiceClone(app) { localCast.genderOf(it) }
+        .also { com.couchsubs.mobile.service.voice.VoiceClone.current = it }
+    /** Karakterin (adsızsa cinsiyetin) olağan sesi: duyguyu buna göre ölçeriz. */
+    private val baselines = HashMap<String, com.couchsubs.mobile.service.voice.VoiceAnalysis.Result>()
     private val cast = CharacterCast(app) { settings.geminiKey?.takeIf { it.isNotBlank() } }
 
     // Telefon sesi
@@ -212,28 +218,62 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     }
 
     /** Telefon içi motor: duygu etiketi İngilizce asıl replikten, ses karakter kadrosundan. */
+    /**
+     * Telefon içi dublaj. "Akıllı" modda (varsayılan) repliğin asıl sesinin ilk ~0,7 saniyesi dinlenir: perdeden
+     * konuşanın cinsiyeti (erkeğe kadın sesi çıkmaz), karakterin olağan sesine göre şiddet ve perdeden duygu çıkarılır;
+     * Türkçe o duygunun etiketiyle, karakterin kendi sesiyle üretilir ve asıl repliğin şiddetine/perdesine yaklaştırılır.
+     * "Birebir duygu" modunda repliğin kendi kaydı sesin örneği olur. "Hızlı" modda hiç beklenmez.
+     */
     private fun startLocal(line: Line) {
-        val builtIn = if (settings.characterVoices) localCast.voiceFor(line.speaker, line.newTurn) else "male_1"
-        val text = TurkishSpeech.prepare(line.text, TurkishSpeech.guess(line.source))
         val mode = settings.clone
-        if (mode != 2) {
-            val voice = (if (mode >= 1) clone.characterVoice(line.speaker) else null) ?: builtIn
-            if (useReady(line, voice)) return
+        val textEmotion = TurkishSpeech.guess(line.source)
+        val question = line.source.trimEnd().endsWith("?")
+        if (mode == 0 || line.startMs <= 0) {
+            val female = localCast.genderOf(line.speaker)
+            val voice = if (settings.characterVoices) localCast.voiceFor(line.speaker, female) else LocalCast.MALE_NARRATOR
+            if (useReady(line, voice, textEmotion)) return
+            synthesize(line, voice, TurkishSpeech.prepare(line.text, textEmotion), 1.0)
+            return
         }
         line.requested = true
         localSynth.execute {
             try {
-                if (!line.cancelled && running) {
-                    // Oyundaki asıl ses: birebir duyguda bu repliğin kaydı, yoksa karakterin kayıtlı sesi, yoksa hazır ses.
-                    val voice = when {
-                        mode == 2 && line.startMs > 0 -> clone.lineVoice(line.startMs) ?: clone.characterVoice(line.speaker) ?: builtIn
-                        mode >= 1 -> clone.characterVoice(line.speaker) ?: builtIn
-                        else -> builtIn
+                if (line.cancelled || !running) return@execute
+                val listen = if (mode == 2) 1_400L else 700L
+                val until = line.startMs + listen
+                val deadline = android.os.SystemClock.elapsedRealtime() + listen + 1_500
+                while (com.couchsubs.mobile.service.voice.GameAudio.nowMs() < until &&
+                    android.os.SystemClock.elapsedRealtime() < deadline && running) Thread.sleep(30)
+                val clipAudio = com.couchsubs.mobile.service.voice.GameAudio.clip(line.startMs, until)
+                val analysis = clipAudio?.let { com.couchsubs.mobile.service.voice.VoiceAnalysis.analyze(it.pcm, com.couchsubs.mobile.service.voice.GameAudio.OUT_RATE) }
+                // Bütün repliklerin olağan şiddeti: bağırmada erkek perdesinin tizleşmesini hesaba katmak için.
+                val usual = synchronized(baselines) { baselines["_tümü"] }?.loudnessDb
+                val measured = analysis?.gender(usual)
+                val female = measured ?: localCast.genderOf(line.speaker)
+                val baseKey = line.speaker ?: if (female == true) "_kadın" else "_erkek"
+                val baseline = synchronized(baselines) { baselines[baseKey] }
+                val emotion = if (analysis != null) com.couchsubs.mobile.service.voice.VoiceAnalysis.emotion(analysis, baseline, textEmotion, question) else textEmotion
+                var gain = 1.0
+                if (analysis != null && analysis.pitchHz > 0) {
+                    val delivery = com.couchsubs.mobile.service.voice.VoiceAnalysis.delivery(analysis, baseline)
+                    line.pitch = delivery.pitch
+                    line.speedFactor = delivery.speed
+                    synchronized(baselines) {
+                        baselines[baseKey] = com.couchsubs.mobile.service.voice.VoiceAnalysis.blend(baseline, analysis)
+                        baselines["_tümü"] = com.couchsubs.mobile.service.voice.VoiceAnalysis.blend(baselines["_tümü"], analysis)
                     }
-                    LocalTts.stream(text, voice, { line.cancelled || !running }) { chunk ->
-                        synchronized(line.lock) { line.pcm.write(chunk); line.lock.notifyAll() }
-                    }
+                    gain = delivery.gain
                 }
+                val cast = if (settings.characterVoices) localCast.voiceFor(line.speaker, measured) else
+                    if (female == true) LocalCast.FEMALE_NARRATOR else LocalCast.MALE_NARRATOR
+                val character = clone.characterVoice(line.speaker, female) ?: cast
+                // Birebir duygu: bu repliğin kendi kaydı (cinsiyet tutuyorsa) sesin örneği olur.
+                val voice = if (mode == 2 && clipAudio != null && analysis != null && analysis.voicedRatio >= 0.35 &&
+                    (female == null || measured == null || measured == female)) {
+                    clone.lineVoiceFrom(clipAudio) ?: character
+                } else character
+                if (useReady(line, voice, emotion)) return@execute
+                streamInto(line, voice, TurkishSpeech.prepare(line.text, emotion), gain)
             } catch (error: Throwable) {
                 Log.w(TAG, "telefon içi ses", error)
                 line.failed = true
@@ -244,8 +284,43 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         }
     }
 
+    private fun synthesize(line: Line, voice: String, text: String, gainValue: Double) {
+        line.requested = true
+        localSynth.execute {
+            try {
+                if (!line.cancelled && running) streamInto(line, voice, text, gainValue)
+            } catch (error: Throwable) {
+                Log.w(TAG, "telefon içi ses", error)
+                line.failed = true
+                (LocalTts.state.value as? LocalTts.State.Failed)?.let { warnOnce(it.message) }
+            } finally {
+                synchronized(line.lock) { line.done = true; line.lock.notifyAll() }
+            }
+        }
+    }
+
+    /** Motorun ürettiği PCM'i [gainValue] ile (asıl repliğin şiddetine göre) satıra yazar. */
+    private fun streamInto(line: Line, voice: String, text: String, gainValue: Double) {
+        LocalTts.stream(text, voice, { line.cancelled || !running }) { chunk ->
+            val out = if (gainValue in 0.97..1.03) chunk else applyGain(chunk, gainValue)
+            synchronized(line.lock) { line.pcm.write(out); line.lock.notifyAll() }
+        }
+    }
+
+    private fun applyGain(chunk: ByteArray, g: Double): ByteArray {
+        val out = chunk.copyOf()
+        var i = 0
+        while (i + 1 < out.size) {
+            val v = ((out[i].toInt() and 0xff) or (out[i + 1].toInt() shl 8)).toShort()
+            val scaled = (v * g).toInt().coerceIn(-32768, 32767)
+            out[i] = scaled.toByte(); out[i + 1] = (scaled shr 8).toByte()
+            i += 2
+        }
+        return out
+    }
+
     // ---- Sıradaki replikleri önceden seslendirme (paket sırası) ----
-    private class Ready(val key: String) {
+    private class Ready(val key: String, val emotion: com.couchsubs.mobile.service.voice.LocalEmotion?) {
         val pcm = ByteArrayOutputStream()
         @Volatile var done = false
         @Volatile var failed = false
@@ -258,7 +333,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     private fun readyKey(text: String, voice: String) = voice + "|" + text.trim().lowercase(Locale.ROOT)
 
     private fun predictVoice(speaker: String?): String? =
-        (if (settings.clone >= 1) clone.characterVoice(speaker) else null) ?: localCast.peek(speaker)
+        (if (settings.clone >= 1) clone.characterVoice(speaker, localCast.genderOf(speaker)) else null) ?: localCast.peek(speaker)
 
     /**
      * Paketteki sıradaki replikler ([next], Türkçe): oyunlar konuşmaları dosyada sırayla tuttuğu için bunlar büyük
@@ -272,14 +347,15 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
             val clean = stripLabel(turkish)
             val voice = predictVoice(speakers[i]) ?: return@forEachIndexed
             val key = readyKey(clean, voice)
+            val guessed = TurkishSpeech.guessTurkish(clean)
             val entry = synchronized(readyLock) {
                 if (ready.containsKey(key)) return@forEachIndexed
-                Ready(key).also {
+                Ready(key, guessed).also {
                     ready[key] = it
                     while (ready.size > 8) ready.remove(ready.keys.first())
                 }
             }
-            val text = TurkishSpeech.prepare(clean, TurkishSpeech.guessTurkish(clean))
+            val text = TurkishSpeech.prepare(clean, guessed)
             localSynth.execute {
                 try {
                     if (running) LocalTts.stream(text, voice, { !running }) { chunk -> synchronized(entry) { entry.pcm.write(chunk) } }
@@ -293,9 +369,12 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
     }
 
     /** Önceden hazırlanmış ses varsa satıra kopyalar. */
-    private fun useReady(line: Line, voice: String): Boolean {
-        val entry = synchronized(readyLock) { ready.remove(readyKey(line.text, voice)) } ?: return false
-        if (!entry.done || entry.failed) return false
+    private fun useReady(line: Line, voice: String, emotion: com.couchsubs.mobile.service.voice.LocalEmotion?): Boolean {
+        val key = readyKey(line.text, voice)
+        val entry = synchronized(readyLock) { ready[key] } ?: return false
+        // Önceden hazırlanan ses, asıl replikten ölçülen duyguyla tutmuyorsa kullanılmaz (duygu önce gelir).
+        if (!entry.done || entry.failed || entry.emotion != emotion) return false
+        synchronized(readyLock) { ready.remove(key) }
         val bytes = synchronized(entry) { entry.pcm.toByteArray() }
         if (bytes.isEmpty()) return false
         line.requested = true
@@ -349,7 +428,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         val out = ensureTrack() ?: return false
         val base = when (settings.speed) { 1 -> 1.1f; 2 -> 1.2f; else -> 1.0f }
         val speed = (base + waiting * 0.2f).coerceAtMost(1.5f)
-        runCatching { out.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1f) }
+        runCatching { out.playbackParams = PlaybackParams().setSpeed((speed * line.speedFactor).coerceIn(0.8f, 1.6f)).setPitch(line.pitch.coerceIn(0.9f, 1.12f)) }
         var offset = 0
         val firstDeadline = SystemClock.elapsedRealtime() +
             if (settings.engine == 3) (if (LocalTts.ready) LOCAL_FIRST_AUDIO_TIMEOUT_MS else LOCAL_START_TIMEOUT_MS) else FIRST_AUDIO_TIMEOUT_MS

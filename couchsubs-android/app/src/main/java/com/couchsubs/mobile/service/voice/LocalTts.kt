@@ -212,6 +212,62 @@ object LocalTts {
     @Volatile private var runningThreads = 0
     @Volatile private var runningPinned = false
 
+    /**
+     * Daha çok karakter için daha çok ses: hazır 6 sesin perdesi %7 aşağı ("_lo") ve yukarı ("_hi") kaydırılmış
+     * kopyaları. Motor bu kayıtlardan sesi kopyaladığı için her biri ayrı bir karakter sesi olur.
+     */
+    fun makeVariants() {
+        val voices = File(dir(), "voices")
+        for (base in listOf("female_1", "female_2", "female_3", "male_1", "male_2", "male_3")) {
+            val source = File(voices, "$base.wav")
+            if (!source.exists()) continue
+            for ((suffix, factor) in listOf("_lo" to 0.93, "_hi" to 1.07)) {
+                val target = File(voices, "$base$suffix.wav")
+                if (target.exists()) continue
+                runCatching { shiftPitch(source, target, factor) }.onFailure { Log.w(TAG, "çeşit $base$suffix", it) }
+            }
+        }
+    }
+
+    /** 16 bit PCM WAV'ın perdesini [factor] kadar kaydırır (yeniden örnekleme; örnekleme hızı aynı kalır). */
+    private fun shiftPitch(source: File, target: File, factor: Double) {
+        val bytes = source.readBytes()
+        val buf = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        var channels = 1; var rate = 24_000; var bits = 16
+        var dataStart = -1; var dataLen = 0
+        var at = 12
+        while (at + 8 <= bytes.size) {
+            val id = String(bytes, at, 4, Charsets.US_ASCII)
+            val len = buf.getInt(at + 4)
+            if (id == "fmt ") { channels = buf.getShort(at + 10).toInt(); rate = buf.getInt(at + 12); bits = buf.getShort(at + 22).toInt() }
+            if (id == "data") { dataStart = at + 8; dataLen = minOf(len, bytes.size - at - 8); break }
+            at += 8 + len + (len and 1)
+        }
+        if (dataStart < 0 || bits != 16) throw IOException("desteklenmeyen WAV")
+        val frames = dataLen / (2 * channels)
+        val mono = DoubleArray(frames) { i ->
+            var sum = 0.0
+            for (c in 0 until channels) sum += buf.getShort(dataStart + (i * channels + c) * 2)
+            sum / channels
+        }
+        val outFrames = (frames / factor).toInt()
+        val out = java.nio.ByteBuffer.allocate(44 + outFrames * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        out.put("RIFF".toByteArray()); out.putInt(36 + outFrames * 2); out.put("WAVE".toByteArray())
+        out.put("fmt ".toByteArray()); out.putInt(16); out.putShort(1); out.putShort(1)
+        out.putInt(rate); out.putInt(rate * 2); out.putShort(2); out.putShort(16)
+        out.put("data".toByteArray()); out.putInt(outFrames * 2)
+        for (i in 0 until outFrames) {
+            val pos = i * factor
+            val i0 = pos.toInt().coerceAtMost(frames - 1)
+            val i1 = (i0 + 1).coerceAtMost(frames - 1)
+            val t = pos - i0
+            out.putShort((mono[i0] * (1 - t) + mono[i1] * t).toInt().coerceIn(-32768, 32767).toShort())
+        }
+        val tmp = File(target.path + ".tmp")
+        tmp.writeBytes(out.array())
+        tmp.renameTo(target)
+    }
+
     /** Motoru başlatır (gerekirse) ve hazır olana kadar bekler; ilk açılış birkaç saniye sürer. */
     fun start(threads: Int = threads(), pinned: Boolean = pinned()): Boolean {
         synchronized(lock) {
@@ -219,6 +275,7 @@ object LocalTts {
             if (!modelReady() || !engine().exists()) return false
             _state.value = State.Starting
             try {
+                makeVariants()
                 stopLocked()
                 startVoiceServer()
                 port = freePort()
@@ -348,7 +405,10 @@ object LocalTts {
             val request = it.getInputStream().bufferedReader().readLine().orEmpty()
             val name = request.split(' ').getOrNull(1).orEmpty().trimStart('/')
             val bare = name.substringAfterLast('/').removeSuffix(".wav")
-            val file = VoiceClone.current?.file(bare) ?: File(dir(), "voices/" + name.substringAfterLast('/'))
+            // Çeşit dosyası yoksa (eski sürümden kalma klasör) hazır sesin kendisi verilir.
+            val file = VoiceClone.current?.file(bare)
+                ?: File(dir(), "voices/$bare.wav").takeIf { it.exists() }
+                ?: File(dir(), "voices/" + bare.removeSuffix("_lo").removeSuffix("_hi") + ".wav")
             val out = it.getOutputStream()
             if (!name.endsWith(".wav") || !file.exists()) {
                 out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
