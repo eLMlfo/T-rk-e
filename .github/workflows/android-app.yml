@@ -98,4 +98,4 @@ jobs:
         run: |
           gh release delete sesli -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create sesli dist/CouchSubs-sesli.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "CouchSubs + Türkçe sesli okuma" --notes "Telefon uygulaması. Ayarlar > Profil > 'Türkçeyi sesli oku'."
+            --title "CouchSubs + Türkçe sesli okuma" --notes "sürüm: sesli-${{ github.run_number }}. Telefon uygulaması. Ayarlar > Profil > 'Türkçeyi sesli oku'. Sonraki güncellemeler: Profil > Güncelle."

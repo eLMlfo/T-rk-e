@@ -128,4 +128,29 @@ class DubbingTest {
         assertEquals(a, again)
         assertTrue(a != other)
     }
+
+    @Test fun radioVoiceIsRejectedAsPrompt() {
+        val rate = GameAudio.OUT_RATE
+        val rnd = java.util.Random(3)
+        // Geniş bantlı ses: harmonikler + hışırtı (s, ş gibi üst bant içeriği).
+        val wide = ShortArray(rate * 2) { i ->
+            var v = 0.0
+            for (h in 1..30) v += sin(2 * PI * 140.0 * h * i / rate) / h
+            (v * 4000 + rnd.nextGaussian() * 600).toInt().coerceIn(-32768, 32767).toShort()
+        }
+        assertFalse(GameAudio.isRadio(wide))
+        // Telsiz/telefon: 3,4 kHz üstü kesilmiş (basit tekrarlı alçak geçiren).
+        var x = wide.map { it.toDouble() }.toDoubleArray()
+        repeat(6) { x = DoubleArray(x.size) { i -> (x[maxOf(i - 1, 0)] + 2 * x[i] + x[minOf(i + 1, x.size - 1)]) / 4 } }
+        repeat(4) { val k = 3; x = DoubleArray(x.size) { i -> var s = 0.0; for (j in -k..k) s += x[(i + j).coerceIn(0, x.size - 1)]; s / (2 * k + 1) } }
+        val radio = ShortArray(x.size) { x[it].toInt().coerceIn(-32768, 32767).toShort() }
+        assertTrue(GameAudio.isRadio(radio))
+        assertFalse(GameAudio.Clip(wide, wide, 0.3).promptable)
+        assertTrue(GameAudio.Clip(wide, wide, 0.9).promptable)
+    }
+
+    @Test fun updaterReadsBuildNumber() {
+        assertEquals(42, com.couchsubs.mobile.service.Updater.build("sürüm: sesli-42. Telefon"))
+        assertNull(com.couchsubs.mobile.service.Updater.build("0.1.0-beta.37"))
+    }
 }

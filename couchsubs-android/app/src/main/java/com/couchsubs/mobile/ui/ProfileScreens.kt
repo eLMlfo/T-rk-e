@@ -161,6 +161,22 @@ fun ProfileScreen(onBack: () -> Unit, onSettings: () -> Unit, onPairing: () -> U
             { RowItem(stringResource(R.string.settings_voice_key),
                 stringResource(if (geminiSaved) R.string.settings_voice_key_saved else R.string.settings_voice_key_missing),
                 onClick = { keyDialog = true }) },
+            { RowItem("Güncelle", "Yeni sürüm varsa uygulamanın içinden indirip kurar (şu an: ${com.couchsubs.mobile.BuildConfig.VERSION_NAME})",
+                onClick = {
+                    val U = com.couchsubs.mobile.service.Updater
+                    if (!U.canInstall(context)) { voiceTest = "Açılan ekranda 'Bu kaynaktan izin ver'i aç, sonra tekrar Güncelle'ye bas."; U.askInstallPermission(context); return@RowItem }
+                    voiceTest = "Yeni sürüm kontrol ediliyor…"
+                    testScope.launch {
+                        val latest = withContext(Dispatchers.IO) { U.latest() }
+                        val mine = U.current
+                        voiceTest = when {
+                            latest == null -> "Sürüm bilgisi alınamadı (internet?). Tekrar dene."
+                            mine != null && latest <= mine -> "Zaten en yeni sürümdesin (sesli-$mine)."
+                            else -> { U.downloadAndInstall(context, latest) { msg -> voiceTest = msg }
+                                "sesli-$latest indiriliyor… (bildirimden takip edebilirsin)" }
+                        }
+                    }
+                }) },
             { RowItem("Yapay zekâ sesini test et", "Bir cümle üretir, ne kadar sürdüğünü gösterir ve çalar",
                 onClick = {
                     val key = settings.apiKey(EngineChoice.GEMINI)

@@ -21,7 +21,15 @@ object GameAudio {
 
     fun nowMs(): Long = runCatching { NativeBridge.audioNowMs() }.getOrDefault(0L)
 
-    class Clip(val pcm: ShortArray) {
+    /**
+     * [pcm]: ayrılmış konuşma (müzik bastırılmış; ölçümler için). [prompt]: sesin örneği olarak verilecek doğal hâli
+     * (iki kanalın ortalaması): ayırmanın yan etkisi olan cızırtı/metalik ses örneğe girerse motor onu da kopyalar.
+     * [clean]: ayrılmış konuşmanın toplam sese oranı (1'e yakınsa arkada müzik yok). [radio]: telsiz/telefon sesi gibi
+     * dar bantlı (motor o hışırtıyı da kopyalar, örnek yapılmaz).
+     */
+    class Clip(val pcm: ShortArray, val prompt: ShortArray? = null, val clean: Double = 1.0, val radio: Boolean = false) {
+        /** Sesin örneği olmaya uygun mu: arkada belirgin müzik/efekt yok, telsiz sesi değil. */
+        val promptable get() = clean >= 0.6 && !radio
         val seconds get() = pcm.size.toDouble() / OUT_RATE
         val rms: Double get() = if (pcm.isEmpty()) 0.0 else sqrt(pcm.sumOf { it.toDouble() * it } / pcm.size)
         /** Konuşma var mı: yeterince yüksek ve sessiz olmayan kısım oranı. */
@@ -124,14 +132,47 @@ object GameAudio {
             val right = FloatArray(frames) { all[it * outChannels + 1].toFloat() }
             DialogueIsolation.center(left, right, 48_000)
         } else FloatArray(frames) { all[it].toFloat() }
+        val mid = FloatArray(frames) { f -> var sum = 0f; for (c in 0 until outChannels) sum += all[f * outChannels + c]; sum / outChannels }
+        val isolated = downsample(speech)
+        val natural = downsample(mid)
+        var eIso = 0.0; var eMid = 0.0
+        for (i in isolated.indices) { eIso += isolated[i].toDouble() * isolated[i]; eMid += natural[i].toDouble() * natural[i] }
+        val clean = if (eMid > 0) (eIso / eMid).coerceIn(0.0, 1.0) else 0.0
+        return Clip(isolated, natural, if (outChannels >= 2) clean else 1.0, isRadio(natural))
+    }
+
+    /** 48 kHz → 24 kHz; 4 örneklik ağırlıklı ortalama (katlanmayı azaltan basit alçak geçiren). */
+    private fun downsample(speech: FloatArray): ShortArray {
+        val frames = speech.size
         val mono = ShortArray(frames / 2)
         for (i in mono.indices) {
-            // Basit alçak geçiren: 4 örneklik ağırlıklı ortalama (24 kHz'e inerken katlanmayı azaltır).
             val a0 = speech[(i * 2 - 1).coerceAtLeast(0)]; val a1 = speech[i * 2]
             val a2 = speech[(i * 2 + 1).coerceAtMost(frames - 1)]; val a3 = speech[(i * 2 + 2).coerceAtMost(frames - 1)]
             mono[i] = ((a0 + 3 * a1 + 3 * a2 + a3) / 8).toInt().coerceIn(-32768, 32767).toShort()
         }
-        return Clip(mono)
+        return mono
+    }
+
+    /**
+     * Telsiz/telefon sesi mi: konuşmada 3,5–7,5 kHz bandında doğal olarak enerji vardır; telsiz ve telefon bu bandı
+     * keser. Üst bandın konuşma bandına oranı %0,6'nın altındaysa dar bantlı sayılır.
+     */
+    fun isRadio(pcm: ShortArray): Boolean {
+        val n = 512
+        if (pcm.size < n * 4) return false
+        val re = DoubleArray(n); val im = DoubleArray(n)
+        var speech = 0.0; var high = 0.0
+        val low1 = 300 * n / OUT_RATE; val low2 = 3_400 * n / OUT_RATE
+        val high1 = 3_500 * n / OUT_RATE; val high2 = 7_500 * n / OUT_RATE
+        var start = 0
+        while (start + n <= pcm.size) {
+            for (i in 0 until n) { re[i] = pcm[start + i].toDouble(); im[i] = 0.0 }
+            DialogueIsolation.fft(re, im, false)
+            for (k in low1..low2) speech += re[k] * re[k] + im[k] * im[k]
+            for (k in high1..high2) high += re[k] * re[k] + im[k] * im[k]
+            start += n
+        }
+        return speech > 0 && high / speech < 0.006
     }
 
     /** Kendi yazdığımız 24 kHz mono WAV'ı okur (örnek biriktirmek için). */
@@ -144,14 +185,15 @@ object GameAudio {
 
     /** Konuşma örneği olarak WAV: tepe -3 dB'e çekilir (motor çok kısık örnekte sesi tanımaz). */
     fun writeWav(clip: Clip, file: File) {
-        val peak = clip.pcm.maxOfOrNull { abs(it.toInt()) }?.coerceAtLeast(1) ?: 1
+        val pcm = clip.prompt ?: clip.pcm
+        val peak = pcm.maxOfOrNull { abs(it.toInt()) }?.coerceAtLeast(1) ?: 1
         val gain = (23_000.0 / peak).coerceAtMost(6.0)
-        val bytes = ByteBuffer.allocate(44 + clip.pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-        bytes.put("RIFF".toByteArray()); bytes.putInt(36 + clip.pcm.size * 2); bytes.put("WAVE".toByteArray())
+        val bytes = ByteBuffer.allocate(44 + pcm.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.put("RIFF".toByteArray()); bytes.putInt(36 + pcm.size * 2); bytes.put("WAVE".toByteArray())
         bytes.put("fmt ".toByteArray()); bytes.putInt(16); bytes.putShort(1); bytes.putShort(1)
         bytes.putInt(OUT_RATE); bytes.putInt(OUT_RATE * 2); bytes.putShort(2); bytes.putShort(16)
-        bytes.put("data".toByteArray()); bytes.putInt(clip.pcm.size * 2)
-        for (s in clip.pcm) bytes.putShort((s * gain).toInt().coerceIn(-32768, 32767).toShort())
+        bytes.put("data".toByteArray()); bytes.putInt(pcm.size * 2)
+        for (s in pcm) bytes.putShort((s * gain).toInt().coerceIn(-32768, 32767).toShort())
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeBytes(bytes.array())

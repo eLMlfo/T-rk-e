@@ -459,7 +459,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         val out = ensureTrack() ?: return false
         val base = when (settings.speed) { 1 -> 1.1f; 2 -> 1.2f; else -> 1.0f }
         val speed = (base + waiting * 0.2f).coerceAtMost(1.5f)
-        runCatching { out.playbackParams = PlaybackParams().setSpeed((speed * line.speedFactor).coerceIn(0.8f, 1.6f)).setPitch(line.pitch.coerceIn(0.9f, 1.12f)) }
+        runCatching { out.playbackParams = PlaybackParams().setSpeed((speed * line.speedFactor).coerceIn(0.8f, 1.6f)).setPitch(1f) }
         var offset = 0
         val firstDeadline = SystemClock.elapsedRealtime() +
             if (settings.engine == 3) (if (LocalTts.ready) LOCAL_FIRST_AUDIO_TIMEOUT_MS else LOCAL_START_TIMEOUT_MS) else FIRST_AUDIO_TIMEOUT_MS
