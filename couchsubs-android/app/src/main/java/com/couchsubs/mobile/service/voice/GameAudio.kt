@@ -115,18 +115,32 @@ object GameAudio {
             runCatching { codec.stop() }
             codec.release()
         }
-        // Mono, 48 kHz → 24 kHz (iki örneğin ortalaması: yeterli alçak geçiren süzgeç bu iş için).
         val samples = ByteBuffer.wrap(out.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         val all = ShortArray(samples.remaining()).also { samples.get(it) }
         val frames = all.size / outChannels
+        // Stereo ise diyalog ortadan ayrılır (müzik/efekt bastırılır); sonra 48 kHz → 24 kHz.
+        val speech: FloatArray = if (outChannels >= 2) {
+            val left = FloatArray(frames) { all[it * outChannels].toFloat() }
+            val right = FloatArray(frames) { all[it * outChannels + 1].toFloat() }
+            DialogueIsolation.center(left, right, 48_000)
+        } else FloatArray(frames) { all[it].toFloat() }
         val mono = ShortArray(frames / 2)
         for (i in mono.indices) {
-            var sum = 0
-            for (f in 0..1) for (c in 0 until outChannels) sum += all[(i * 2 + f) * outChannels + c]
-            mono[i] = (sum / (2 * outChannels)).toShort()
+            // Basit alçak geçiren: 4 örneklik ağırlıklı ortalama (24 kHz'e inerken katlanmayı azaltır).
+            val a0 = speech[(i * 2 - 1).coerceAtLeast(0)]; val a1 = speech[i * 2]
+            val a2 = speech[(i * 2 + 1).coerceAtMost(frames - 1)]; val a3 = speech[(i * 2 + 2).coerceAtMost(frames - 1)]
+            mono[i] = ((a0 + 3 * a1 + 3 * a2 + a3) / 8).toInt().coerceIn(-32768, 32767).toShort()
         }
         return Clip(mono)
     }
+
+    /** Kendi yazdığımız 24 kHz mono WAV'ı okur (örnek biriktirmek için). */
+    fun readWav(file: File): Clip? = runCatching {
+        val bytes = file.readBytes()
+        if (bytes.size <= 44) return null
+        val buf = ByteBuffer.wrap(bytes, 44, bytes.size - 44).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        Clip(ShortArray(buf.remaining()).also { buf.get(it) })
+    }.getOrNull()
 
     /** Konuşma örneği olarak WAV: tepe -3 dB'e çekilir (motor çok kısık örnekte sesi tanımaz). */
     fun writeWav(clip: Clip, file: File) {

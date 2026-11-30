@@ -90,6 +90,10 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         .also { com.couchsubs.mobile.service.voice.VoiceClone.current = it }
     /** Karakterin (adsızsa cinsiyetin) olağan sesi: duyguyu buna göre ölçeriz. */
     private val baselines = HashMap<String, com.couchsubs.mobile.service.voice.VoiceAnalysis.Result>()
+    /** Adsız konuşmacıların ses izi defteri (oturum boyunca). */
+    private val book = com.couchsubs.mobile.service.voice.SpeakerBook(threshold = 6.0)
+    /** Diyalog sesi kapalı mı: art arda konuşmasız gelen replik sayısı. */
+    @Volatile private var silentLines = 0
     private val cast = CharacterCast(app) { settings.geminiKey?.takeIf { it.isNotBlank() } }
 
     // Telefon sesi
@@ -249,8 +253,18 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
                 // Bütün repliklerin olağan şiddeti: bağırmada erkek perdesinin tizleşmesini hesaba katmak için.
                 val usual = synchronized(baselines) { baselines["_tümü"] }?.loudnessDb
                 val measured = analysis?.gender(usual)
-                val female = measured ?: localCast.genderOf(line.speaker)
-                val baseKey = line.speaker ?: if (female == true) "_kadın" else "_erkek"
+                // Adsız replik: ses izinden kim olduğu bulunur ("_SES3"), aynı kişi hep aynı sesle konuşur.
+                val speaker = line.speaker ?: if (clipAudio != null && analysis != null && analysis.voicedRatio >= 0.3) {
+                    com.couchsubs.mobile.service.voice.SpeakerPrint.of(clipAudio.pcm, com.couchsubs.mobile.service.voice.GameAudio.OUT_RATE, analysis.pitchHz)
+                        ?.let { book.identify(it) }?.also { clone.schedule(it, line.startMs) }
+                } else null
+                // Oyunda diyalog sesi kapalıysa öğrenecek ses yok: kullanıcı bir kez uyarılır.
+                if (clipAudio != null) {
+                    silentLines = if ((analysis?.voicedRatio ?: 0.0) < 0.08) silentLines + 1 else 0
+                    if (silentLines == 8) warnOnce("Oyunun diyalog sesi kapalı ya da çok kısık görünüyor. Karakter sesleri ve duygu oyunun sesinden öğrenildiği için GTA'da diyalog sesini sıfıra indirme (%30 yeterli).")
+                }
+                val female = measured ?: localCast.genderOf(speaker)
+                val baseKey = speaker ?: if (female == true) "_kadın" else "_erkek"
                 val baseline = synchronized(baselines) { baselines[baseKey] }
                 val emotion = if (analysis != null) com.couchsubs.mobile.service.voice.VoiceAnalysis.emotion(analysis, baseline, textEmotion, question) else textEmotion
                 var gain = 1.0
@@ -264,14 +278,20 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
                     }
                     gain = delivery.gain
                 }
-                val cast = if (settings.characterVoices) localCast.voiceFor(line.speaker, measured) else
-                    if (female == true) LocalCast.FEMALE_NARRATOR else LocalCast.MALE_NARRATOR
-                val character = clone.characterVoice(line.speaker, female) ?: cast
-                // Birebir duygu: bu repliğin kendi kaydı (cinsiyet tutuyorsa) sesin örneği olur.
-                val voice = if (mode == 2 && clipAudio != null && analysis != null && analysis.voicedRatio >= 0.35 &&
-                    (female == null || measured == null || measured == female)) {
-                    clone.lineVoiceFrom(clipAudio) ?: character
-                } else character
+                val cast = when {
+                    !settings.characterVoices -> if (female == true) LocalCast.FEMALE_NARRATOR else LocalCast.MALE_NARRATOR
+                    speaker != null && speaker.startsWith("_SES") -> pseudoVoice(speaker, female)
+                    else -> localCast.voiceFor(speaker, measured)
+                }
+                val character = clone.characterVoice(speaker, female) ?: cast
+                // Repliğin kendi kaydı sesin örneği olur: birebir modda hep, akıllı modda güçlü duygularda (bağırma,
+                // şaşkınlık, üzüntü) — o anki ton ve şiddet en iyi böyle aktarılır. Kayıt temiz ve cinsiyeti tutmalı.
+                val strong = emotion == com.couchsubs.mobile.service.voice.LocalEmotion.ANGRY ||
+                    emotion == com.couchsubs.mobile.service.voice.LocalEmotion.SURPRISED ||
+                    emotion == com.couchsubs.mobile.service.voice.LocalEmotion.SAD
+                val useOwn = (mode == 2 || strong) && clipAudio != null && analysis != null &&
+                    analysis.voicedRatio >= (if (mode == 2) 0.35 else 0.5) && (female == null || measured == null || measured == female)
+                val voice = if (useOwn) clone.lineVoiceFrom(clipAudio!!) ?: character else character
                 if (useReady(line, voice, emotion)) return@execute
                 streamInto(line, voice, TurkishSpeech.prepare(line.text, emotion), gain)
             } catch (error: Throwable) {
@@ -282,6 +302,17 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
                 synchronized(line.lock) { line.done = true; line.lock.notifyAll() }
             }
         }
+    }
+
+    /** Adsız (ses izinden bulunan) konuşmacıya cinsiyetine uygun, oturum boyunca sabit bir hazır ses. */
+    private val pseudo = HashMap<String, String>()
+    private fun pseudoVoice(name: String, female: Boolean?): String = synchronized(pseudo) {
+        pseudo[name]?.takeIf { female == null || LocalCast.isFemale(it) == female }?.let { return it }
+        val pool = if (female == true) LocalCast.FEMALE_POOL else LocalCast.MALE_POOL
+        val used = pseudo.values.toSet()
+        val voice = pool.firstOrNull { it !in used } ?: pool[(name.removePrefix("_SES").toIntOrNull() ?: 0) % pool.size]
+        pseudo[name] = voice
+        voice
     }
 
     private fun synthesize(line: Line, voice: String, text: String, gainValue: Double) {

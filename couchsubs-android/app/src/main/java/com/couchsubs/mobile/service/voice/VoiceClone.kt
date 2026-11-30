@@ -28,6 +28,13 @@ class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
     init {
         // Eski replik kayıtları birikmesin.
         dir.listFiles()?.filter { it.name.startsWith("l_") }?.forEach { it.delete() }
+        // Adsız konuşmacılar ("_SES3") oturuma özel: önceki oturumun _SES3'ü başka biriydi.
+        val stale = prefs.all.keys.filter { it.contains("._SES") }
+        if (stale.isNotEmpty()) {
+            val edit = prefs.edit()
+            stale.forEach { key -> (prefs.all[key] as? String)?.let { File(dir, "$it.wav").delete() }; edit.remove(key) }
+            edit.apply()
+        }
         // Önceki sürüm kayıtları cinsiyet denetimi olmadan alınmıştı (erkeğe kadın sesi): bir kez silinir.
         val old = context.applicationContext.getSharedPreferences("voice-clone", Context.MODE_PRIVATE)
         if (old.all.isNotEmpty()) {
@@ -62,6 +69,12 @@ class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
         if (previous == 0L) return
     }
 
+    /** Adı sonradan (ses izinden) bulunan konuşmacı için örnek kaydını planlar. */
+    fun schedule(speaker: String, startMs: Long) {
+        val key = key(speaker)
+        scheduler.schedule({ capture(key, startMs) }, 6, TimeUnit.SECONDS)
+    }
+
     private fun capture(key: String, startMs: Long) {
         try {
             val next = lastStart.takeIf { it > startMs } ?: Long.MAX_VALUE
@@ -76,18 +89,25 @@ class VoiceClone(context: Context, private val genderOf: (String) -> Boolean?) {
             val known = genderOf(key)
             if (known != null && known != female) return
             if (analysis.voicedRatio < 0.3) return
-            // Ses sık değişmesin: ilk iyi kayıt alınır, sonra yalnız belirgin şekilde daha iyisi gelirse (en çok 2 kez).
+            // Örnek birikir: aynı karakterin temiz replikleri 8 saniyeye kadar art arda eklenir (uzun örnek = daha
+            // doğru ses). Dolunca ses sabitlenir, oyun boyunca değişmez.
             val score = minOf(clip.seconds, 6.0) * clip.voicedRatio * analysis.voicedRatio
-            val old = prefs.getFloat("score.$key", 0f)
             val versions = prefs.getInt("ver.$key", 0)
-            if (old > 0 && (score < old * 1.4 || versions >= 3)) return
+            val previous = prefs.getString("voice.$key", null)?.let { GameAudio.readWav(File(dir, "$it.wav")) }
+            if (previous != null && previous.seconds >= 7.5) return
+            val combined = if (previous != null) {
+                val gap = ShortArray(GameAudio.OUT_RATE / 5)
+                val room = (8.0 * GameAudio.OUT_RATE).toInt() - previous.pcm.size - gap.size
+                if (room < GameAudio.OUT_RATE) return
+                GameAudio.Clip(previous.pcm + gap + clip.pcm.copyOf(minOf(clip.pcm.size, room)))
+            } else clip
             val version = versions + 1
             val name = "c_${abs(key.hashCode())}_$version"
-            GameAudio.writeWav(clip, File(dir, "$name.wav"))
+            GameAudio.writeWav(combined, File(dir, "$name.wav"))
             prefs.getString("voice.$key", null)?.let { File(dir, "$it.wav").delete() }
             prefs.edit().putString("voice.$key", name).putInt("ver.$key", version).putFloat("score.$key", score.toFloat())
                 .putBoolean("female.$key", female).apply()
-            Log.i(TAG, "$key sesi güncellendi (${"%.1f".format(clip.seconds)} sn, puan ${"%.2f".format(score)})")
+            Log.i(TAG, "$key sesi güncellendi (${"%.1f".format(combined.seconds)} sn, puan ${"%.2f".format(score)})")
         } catch (error: Throwable) {
             Log.w(TAG, "örnek", error)
         }

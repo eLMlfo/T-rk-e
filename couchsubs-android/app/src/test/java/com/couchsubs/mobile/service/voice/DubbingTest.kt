@@ -16,14 +16,14 @@ class DubbingTest {
     private val rate = 24_000
 
     /** Sesli konuşmaya benzer sinyal: temel frekans ve azalan harmonikler, hafif perde titremesi, istenen şiddet. */
-    private fun voice(f0: Double, seconds: Double, amplitude: Double, vibrato: Double = 0.02): ShortArray {
+    private fun voice(f0: Double, seconds: Double, amplitude: Double, vibrato: Double = 0.02, decay: Double = 1.0): ShortArray {
         val n = (seconds * rate).toInt()
         var phase = 0.0
         return ShortArray(n) { i ->
             val f = f0 * (1 + vibrato * sin(2 * PI * 5 * i / rate))
             phase += 2 * PI * f / rate
             var v = 0.0
-            for (h in 1..8) v += sin(h * phase) / h
+            for (h in 1..8) v += sin(h * phase) / Math.pow(h.toDouble(), decay)
             (v * amplitude).toInt().coerceIn(-32768, 32767).toShort()
         }
     }
@@ -91,5 +91,41 @@ class DubbingTest {
         assertEquals(listOf("Polis! Kımılda!"), pack.following(PackKey.keyNumber("Stay close to me.")!!, 2))
         assertTrue(pack.following(PackKey.keyNumber("Cops! Move!")!!, 2).isEmpty())
         assertFalse(pack.following(12345L, 1).isNotEmpty())
+    }
+
+    @Test fun dialogueIsolationRemovesMusic() {
+        val speech = voice(150.0, 1.5, 4000.0)
+        val random = java.util.Random(7)
+        // Kanallarda farklı (ilişkisiz) müzik/gürültü, ortada aynı konuşma.
+        val left = FloatArray(speech.size) { (speech[it] + random.nextGaussian() * 2500).toFloat() }
+        val right = FloatArray(speech.size) { (speech[it] + random.nextGaussian() * 2500).toFloat() }
+        val isolated = DialogueIsolation.center(left, right, rate)
+        fun error(signal: (Int) -> Double): Double {
+            var e = 0.0
+            for (i in 2048 until speech.size - 2048) { val d = signal(i) - speech[i]; e += d * d }
+            return e
+        }
+        val mid = error { (left[it] + right[it]) / 2.0 }
+        val iso = error { isolated[it].toDouble() }
+        assertTrue("ayırma ortalamadan iyi olmalı: $iso / $mid", iso < mid * 0.6)
+    }
+
+    @Test fun fftRoundTrip() {
+        val re = DoubleArray(256) { sin(it * 0.3) * 100 }
+        val im = DoubleArray(256)
+        val copy = re.copyOf()
+        DialogueIsolation.fft(re, im, false)
+        DialogueIsolation.fft(re, im, true)
+        for (i in re.indices) assertEquals(copy[i], re[i], 1e-6)
+    }
+
+    @Test fun speakerBookRecognizesSameVoice() {
+        val book = SpeakerBook(threshold = 6.0)
+        fun print(pcm: ShortArray, f0: Double) = SpeakerPrint.of(pcm, rate, f0)!!
+        val a = book.identify(print(voice(115.0, 1.0, 5000.0), 115.0))
+        val again = book.identify(print(voice(115.0, 1.0, 3000.0, vibrato = 0.03), 115.0))
+        val other = book.identify(print(voice(230.0, 1.0, 5000.0, decay = 1.5), 230.0))
+        assertEquals(a, again)
+        assertTrue(a != other)
     }
 }
