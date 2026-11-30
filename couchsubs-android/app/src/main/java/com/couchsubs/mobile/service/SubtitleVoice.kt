@@ -160,6 +160,7 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
             val start = if (audioNow > 0) audioNow - (latencyMs ?: 300) - 250 else 0L
             line = Line(speaker, text.trimStart('-', '–', '—', ' '), stripLabel(source), game, recent.toList(), dash, start)
             if (settings.engine == 3 && settings.clone > 0 && start > 0) clone.lineStarted(speaker, start)
+            if (speaker != null && speaker != lastSpeaker) { otherSpeaker = lastSpeaker; lastSpeaker = speaker }
             recent.addLast((speaker?.let { "$it: " } ?: "") + stripLabel(source))
             while (recent.size > 3) recent.removeFirst()
             queue.addLast(line)
@@ -215,6 +216,10 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
         val builtIn = if (settings.characterVoices) localCast.voiceFor(line.speaker, line.newTurn) else "male_1"
         val text = TurkishSpeech.prepare(line.text, TurkishSpeech.guess(line.source))
         val mode = settings.clone
+        if (mode != 2) {
+            val voice = (if (mode >= 1) clone.characterVoice(line.speaker) else null) ?: builtIn
+            if (useReady(line, voice)) return
+        }
         line.requested = true
         localSynth.execute {
             try {
@@ -237,6 +242,65 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
                 synchronized(line.lock) { line.done = true; line.lock.notifyAll() }
             }
         }
+    }
+
+    // ---- Sıradaki replikleri önceden seslendirme (paket sırası) ----
+    private class Ready(val key: String) {
+        val pcm = ByteArrayOutputStream()
+        @Volatile var done = false
+        @Volatile var failed = false
+    }
+    private val readyLock = Object()
+    private val ready = LinkedHashMap<String, Ready>()
+    @Volatile private var lastSpeaker: String? = null
+    @Volatile private var otherSpeaker: String? = null
+
+    private fun readyKey(text: String, voice: String) = voice + "|" + text.trim().lowercase(Locale.ROOT)
+
+    private fun predictVoice(speaker: String?): String? =
+        (if (settings.clone >= 1) clone.characterVoice(speaker) else null) ?: localCast.peek(speaker)
+
+    /**
+     * Paketteki sıradaki replikler ([next], Türkçe): oyunlar konuşmaları dosyada sırayla tuttuğu için bunlar büyük
+     * ihtimalle birazdan ekrana gelecek. Konuşmada sıra karşıdakine geçer: ilk tahmin karşı konuşmacının, ikincisi şimdiki
+     * konuşmacının sesiyle önceden üretilir. Tahmin tutarsa ses ekrana gelir gelmez başlar.
+     */
+    fun prefetch(next: List<String>) {
+        if (!running || settings.engine != 3 || settings.clone == 2 || !LocalTts.ready || next.isEmpty()) return
+        val speakers = listOf(otherSpeaker ?: lastSpeaker, lastSpeaker)
+        next.take(2).forEachIndexed { i, turkish ->
+            val clean = stripLabel(turkish)
+            val voice = predictVoice(speakers[i]) ?: return@forEachIndexed
+            val key = readyKey(clean, voice)
+            val entry = synchronized(readyLock) {
+                if (ready.containsKey(key)) return@forEachIndexed
+                Ready(key).also {
+                    ready[key] = it
+                    while (ready.size > 8) ready.remove(ready.keys.first())
+                }
+            }
+            val text = TurkishSpeech.prepare(clean, TurkishSpeech.guessTurkish(clean))
+            localSynth.execute {
+                try {
+                    if (running) LocalTts.stream(text, voice, { !running }) { chunk -> synchronized(entry) { entry.pcm.write(chunk) } }
+                } catch (error: Throwable) {
+                    entry.failed = true
+                } finally {
+                    entry.done = true
+                }
+            }
+        }
+    }
+
+    /** Önceden hazırlanmış ses varsa satıra kopyalar. */
+    private fun useReady(line: Line, voice: String): Boolean {
+        val entry = synchronized(readyLock) { ready.remove(readyKey(line.text, voice)) } ?: return false
+        if (!entry.done || entry.failed) return false
+        val bytes = synchronized(entry) { entry.pcm.toByteArray() }
+        if (bytes.isEmpty()) return false
+        line.requested = true
+        synchronized(line.lock) { line.pcm.write(bytes); line.done = true; line.lock.notifyAll() }
+        return true
     }
 
     @Volatile private var lastWarning = ""

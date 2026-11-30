@@ -31,6 +31,14 @@ class LocalCast(context: Context) {
         return if (lastWasPartner) partner else narrator
     }
 
+    /** Kadroyu değiştirmeden tahmin: karakterin bilinen sesi; adsızsa anlatıcı. Bilinmeyen yeni karakterde null. */
+    @Synchronized
+    fun peek(speaker: String?): String? {
+        if (speaker == null) return narrator
+        val key = speaker.uppercase(Locale.ROOT).trim()
+        return FIXED[key] ?: prefs.getString(key, null)
+    }
+
     private fun pick(female: Boolean?): String {
         val uses = all.associateWith { 0 }.toMutableMap()
         prefs.all.values.filterIsInstance<String>().forEach { uses[it] = (uses[it] ?: 0) + 1 }

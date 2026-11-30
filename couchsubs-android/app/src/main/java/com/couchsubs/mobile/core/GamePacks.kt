@@ -120,8 +120,24 @@ class GamePack private constructor(
     internal val fuzzy: PackFuzzyIndex?,
 ) {
     /** Sıralı anahtarlar ve UTF-8 metin bloğu. */
-    internal class Table(private val keys: LongArray, private val offsets: IntArray, private val blob: ByteArray) {
+    internal class Table(
+        private val keys: LongArray, private val offsets: IntArray, private val blob: ByteArray,
+        /** Dosyadaki sırayla yuvalar ve yuvanın o sıradaki yeri: oyunlarda konuşmanın replikleri dosyada art arda durur. */
+        private val sequence: IntArray? = null, private val rank: IntArray? = null,
+    ) {
         val size get() = keys.size
+
+        private fun text(slot: Int) = String(blob, offsets[slot], offsets[slot + 1] - offsets[slot], Charsets.UTF_8)
+
+        /** Dosyada [key]'den sonra gelen [count] satırın Türkçesi (sıradaki replikleri önceden seslendirmek için). */
+        fun following(key: Long, count: Int): List<String> {
+            val seq = sequence ?: return emptyList()
+            val ranks = rank ?: return emptyList()
+            val slot = java.util.Arrays.binarySearch(keys, key)
+            if (slot < 0) return emptyList()
+            val at = ranks[slot]
+            return (1..count).mapNotNull { seq.getOrNull(at + it)?.let(::text) }
+        }
 
         operator fun get(key: Long): String? {
             val index = java.util.Arrays.binarySearch(keys, key)
@@ -177,6 +193,7 @@ class GamePack private constructor(
                 total += ends[index] - start(index)
             }
             val sortedKeys = LongArray(unique)
+            val origin = IntArray(unique)
             val offsets = IntArray(unique + 1)
             val text = ByteArray(total)
             var slot = 0
@@ -188,12 +205,15 @@ class GamePack private constructor(
                 val length = ends[index] - from
                 System.arraycopy(bytes, from, text, at, length)
                 sortedKeys[slot] = keys[index]
+                origin[slot] = index
                 offsets[slot] = at
                 at += length
                 slot++
             }
             offsets[unique] = at
-            return Table(sortedKeys, offsets, text)
+            val sequence = (0 until unique).sortedBy { origin[it] }.toIntArray()
+            val rank = IntArray(unique).also { r -> sequence.forEachIndexed { position, slot -> r[slot] = position } }
+            return Table(sortedKeys, offsets, text, sequence, rank)
         }
 
         private fun start(index: Int) = if (index == 0) 0 else ends[index - 1]
@@ -204,6 +224,9 @@ class GamePack private constructor(
 
     /** Anahtarın (sayı hâli) tam satır Türkçesi. */
     operator fun get(key: Long): String? = entries[key]
+
+    /** Dosyada anahtardan sonra gelen satırlar (konuşmanın sıradaki replikleri çoğu zaman bunlardır). */
+    fun following(key: Long, count: Int): List<String> = entries.following(key, count)
 
     /** Anahtarın parça ("segments") Türkçesi. */
     fun segment(key: Long): String? = segments[key]
@@ -481,6 +504,26 @@ class GamePackLibrary(
     }
 
     fun find(text: String): String? = findWithPack(text)?.text
+
+    /**
+     * Pakette satırdan sonra gelen [count] satırın Türkçesi: oyunlar konuşmaları dosyada sırayla tuttuğu için bunlar
+     * büyük ihtimalle sıradaki repliklerdir; dublaj bunları önceden seslendirip gecikmesiz çalar. Satır yoksa boş.
+     */
+    fun following(text: String, count: Int): List<String> {
+        val current = synchronized(lock) { loadIfNeeded(); packs }
+        val off = disabled
+        val candidates = listOfNotNull(text, SpeakerPrefix.split(text)?.body)
+        for (candidate in candidates) {
+            val number = PackKey.keyNumber(candidate) ?: continue
+            for (index in current.indices.reversed()) {
+                val pack = current[index].first
+                if (pack.id in off) continue
+                val next = pack.following(number, count)
+                if (next.isNotEmpty()) return next
+            }
+        }
+        return emptyList()
+    }
 
     private fun loadIfNeeded() {
         if (loaded) return

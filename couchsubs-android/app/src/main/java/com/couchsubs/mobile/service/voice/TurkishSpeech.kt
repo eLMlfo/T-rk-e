@@ -41,6 +41,31 @@ object TurkishSpeech {
         return if (has(CALM)) LocalEmotion.CALM else null
     }
 
+    private val TR_ANGRY = listOf("siktir", "lan", "kahretsin", "defol", "kapa çeneni", "kes sesini", "geber", "öldürürüm",
+        "aptal", "salak", "şerefsiz", "orospu", "piç", "lanet", "dur", "yeter", "bırak", "çekil", "ellerini kaldır", "yere yat")
+    private val TR_SAD = listOf("üzgünüm", "özür dilerim", "affet", "öldü", "gitti", "kaybettik", "kaybettim", "elveda",
+        "benim yüzümden", "yapamadım", "kurtaramadım", "huzur içinde")
+    private val TR_HAPPY = listOf("başardık", "evet", "sonunda", "haha", "harika", "mükemmel", "teşekkürler", "sağ ol",
+        "tebrikler", "süper", "aferin", "hadi bakalım")
+    private val TR_SURPRISED = listOf("ne", "vay", "imkansız", "olamaz", "nasıl", "bekle", "dikkat", "o da ne")
+    private val TR_CALM = listOf("sakin ol", "rahat ol", "acele etme", "merak etme", "sorun yok", "tamam tamam", "nefes al", "sessiz")
+
+    /** İngilizcesi bilinmeyen (önceden seslendirilen) Türkçe satır için duygu tahmini. */
+    fun guessTurkish(turkish: String): LocalEmotion? {
+        val text = turkish.lowercase(TR)
+        val words = text.split(Regex("[^\\p{L}']+")).filter { it.isNotEmpty() }.toHashSet()
+        fun has(list: List<String>) = list.any { if (' ' in it) text.contains(it) else it in words }
+        if (text.contains("?!") || text.contains("!?")) return LocalEmotion.SURPRISED
+        if (has(TR_SAD)) return LocalEmotion.SAD
+        if (text.contains('!')) {
+            if (has(TR_SURPRISED)) return LocalEmotion.SURPRISED
+            if (has(TR_HAPPY)) return LocalEmotion.HAPPY
+            if (has(TR_ANGRY)) return LocalEmotion.ANGRY
+            return null
+        }
+        return if (has(TR_CALM)) LocalEmotion.CALM else null
+    }
+
     fun prepare(turkish: String, emotion: LocalEmotion?): String {
         var text = turkish.replace("…", "...").replace('“', '"').replace('”', '"').replace('’', '\'')
         text = spellOut(text)
