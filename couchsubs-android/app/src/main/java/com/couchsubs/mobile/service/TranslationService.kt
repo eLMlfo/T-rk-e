@@ -347,7 +347,7 @@ class TranslationService : Service() {
                 LiveState.shown(pair, pair.packId?.let { packTitles?.get(it) ?: it })
                 if (settings.voiceSubtitles) runCatching { voice?.say(pair.source, pair.translation, pair.packId?.let { packTitles?.get(it) ?: it }, pair.totalMs) }
                 // Paketteki sıradaki replikler önceden seslendirilir (gecikmesiz dublaj).
-                if (settings.voiceSubtitles && pair.origin == "paket") runCatching { voice?.prefetch(library.following(pair.source, 2)) }
+                if (settings.voiceSubtitles && pair.origin == "paket") runCatching { voice?.prefetch(library.following(pair.source, 1)) }
                 if (replacement == null) PlayedGame.noteLine(pair.origin == "paket", library)
                 Services.addToHistory(pair.source, pair.translation,
                     if (pair.origin == "paket") com.couchsubs.mobile.core.SubtitleHistory.PACK else com.couchsubs.mobile.core.SubtitleHistory.ENGINE)

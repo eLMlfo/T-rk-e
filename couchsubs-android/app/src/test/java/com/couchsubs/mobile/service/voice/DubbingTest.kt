@@ -153,4 +153,23 @@ class DubbingTest {
         assertEquals(42, com.couchsubs.mobile.service.Updater.build("sürüm: sesli-42. Telefon"))
         assertNull(com.couchsubs.mobile.service.Updater.build("0.1.0-beta.37"))
     }
+
+    @Test fun pcmChunksStayOnSampleBoundaries() {
+        // 44 bayt başlık + 1000 örnek; ağ okumaları gibi rastgele (tek sayılı da) parçalara bölünür.
+        val samples = ShortArray(1000) { (it * 37 - 9000).toShort() }
+        val bytes = ByteArray(44) + ByteArray(2000).also { for (i in samples.indices) { it[2 * i] = samples[i].toByte(); it[2 * i + 1] = (samples[i].toInt() shr 8).toByte() } }
+        val rnd = java.util.Random(7)
+        val pcm = PcmChunks(44)
+        val out = java.io.ByteArrayOutputStream()
+        var p = 0
+        while (p < bytes.size) {
+            val n = minOf(1 + rnd.nextInt(9), bytes.size - p)
+            val chunk = pcm.feed(bytes.copyOfRange(p, p + n), n)
+            if (chunk != null) { assertEquals(0, chunk.size % 2); out.write(chunk) }
+            p += n
+        }
+        val got = out.toByteArray()
+        assertEquals(2000, got.size)
+        for (i in samples.indices) assertEquals(samples[i], ((got[2 * i].toInt() and 0xff) or (got[2 * i + 1].toInt() shl 8)).toShort())
+    }
 }

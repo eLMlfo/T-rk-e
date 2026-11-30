@@ -307,6 +307,10 @@ object LocalTts {
                     val mask = big.fold(0L) { m, cpu -> m or (1L shl cpu) }
                     command.addAll(0, listOf(taskset.path, java.lang.Long.toHexString(mask)))
                 }
+                // Düşük öncelik: ses motoru PS5 bağlantısının (görüntü, ağ, altyazı okuma) işlemcisini elinden almasın.
+                // Boş çekirdek varken hızı değişmez; oyun akışı sıkışınca o önce çalışır ve bağlantı kopmaz.
+                val nice = File("/system/bin/nice")
+                if (nice.exists()) command.addAll(0, listOf(nice.path, "-n", "10"))
                 val builder = ProcessBuilder(command).redirectErrorStream(true)
                 builder.environment()["RAYON_NUM_THREADS"] = threads.toString()
                 runningThreads = threads
@@ -377,14 +381,12 @@ object LocalTts {
                 throw IOException("ses motoru $status: $error")
             }
             connection.inputStream.use { input ->
-                var header = 44
+                val pcm = PcmChunks(44)
                 val buffer = ByteArray(8192)
                 while (!cancelled()) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    var from = 0
-                    if (header > 0) { val skip = minOf(header, n); header -= skip; from = skip }
-                    if (n > from) onPcm(buffer.copyOfRange(from, n))
+                    pcm.feed(buffer, n)?.let(onPcm)
                 }
             }
         } finally {
@@ -462,3 +464,33 @@ object LocalTts {
 
     fun lowercase(name: String) = name.lowercase(Locale.ROOT)
 }
+
+/**
+ * Ağdan gelen ses parçalarını örnek sınırına hizalar. Ağ okuması tek sayıda bayt dönebilir; 16 bitlik bir örnek iki
+ * parçaya bölünürse sonraki parçada her örneğin baytları kayar. Ses yüksekliği ayarı o kaymış parçayı işleyince
+ * ses sürekli "telsiz cızırtısına" döner. Bu sınıf yalnız tam örnekleri (çift bayt) verir, artanı sonrakine taşır.
+ */
+class PcmChunks(private var header: Int = 0) {
+    private var carry: Byte? = null
+
+    fun feed(buffer: ByteArray, n: Int): ByteArray? {
+        var from = 0
+        if (header > 0) { val skip = minOf(header, n); header -= skip; from = skip }
+        val extra = if (carry != null) 1 else 0
+        val total = n - from + extra
+        if (total <= 0) return null
+        val even = total - total % 2
+        val out = ByteArray(even)
+        var w = 0
+        carry?.let { if (even > 0) { out[0] = it; w = 1 } }
+        val take = even - w
+        System.arraycopy(buffer, from, out, w, take)
+        carry = when {
+            even == 0 -> carry ?: buffer[from]
+            total % 2 == 1 -> buffer[n - 1]
+            else -> null
+        }
+        return if (even > 0) out else null
+    }
+}
+
