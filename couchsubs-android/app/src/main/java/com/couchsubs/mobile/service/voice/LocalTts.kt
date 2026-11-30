@@ -84,6 +84,12 @@ object LocalTts {
     fun download() {
         if (downloading || modelReady()) return
         downloading = true
+        // Ekran kapanınca telefon uyuyup indirmeyi dondurmasın (440 MB sürerken).
+        val power = app?.getSystemService(android.os.PowerManager::class.java)
+        val wake = power?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "couchsubs:model")?.apply { setReferenceCounted(false); acquire(60 * 60_000L) }
+        @Suppress("DEPRECATION")
+        val wifi = (app?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
+            ?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "couchsubs:model")?.apply { setReferenceCounted(false); acquire() }
         try {
             val directory = dir().apply { mkdirs() }
             var done = 0L
@@ -99,13 +105,17 @@ object LocalTts {
                 val partial = File(target.path + ".part")
                 var attempt = 0
                 while (true) {
+                    val before = if (partial.exists()) partial.length() else 0L
                     try {
                         fetch("https://huggingface.co/$REPO/resolve/$REVISION/${file.name}", partial) { got ->
                             _state.value = State.Downloading(done + got, TOTAL_BYTES)
                         }
                         break
                     } catch (error: IOException) {
-                        if (++attempt >= 4) throw error
+                        // İlerleme olduysa sayaç sıfırlanır: bağlantı ara ara kopsa da indirme kaldığı yerden sürer.
+                        if (partial.exists() && partial.length() > before) attempt = 0
+                        if (++attempt >= 6) throw error
+                        Log.w(TAG, "indirme kesildi, sürdürülüyor: ${error.message}")
                         Thread.sleep(2000L * attempt)
                     }
                 }
@@ -123,6 +133,8 @@ object LocalTts {
             Log.e(TAG, "indirme", error)
             _state.value = State.Failed("İndirme yarıda kaldı: ${error.message ?: error}")
         } finally {
+            runCatching { wake?.release() }
+            runCatching { wifi?.release() }
             downloading = false
         }
     }
@@ -133,13 +145,14 @@ object LocalTts {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = true
         connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
+        connection.readTimeout = 20_000
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
         try {
             val status = connection.responseCode
             if (status >= 400) throw IOException("HTTP $status")
             val append = have > 0 && status == 206
             var got = if (append) have else 0L
+            val expected = connection.contentLengthLong.let { if (it > 0) got + it else -1L }
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(target, append).use { out ->
                     val buffer = ByteArray(256 * 1024)
@@ -154,6 +167,8 @@ object LocalTts {
                 }
             }
             progress(got)
+            // Sunucu bağlantıyı erken kapattıysa yarım dosya "bitti" sayılmaz; kaldığı yerden yeniden istenir.
+            if (expected > 0 && got < expected) throw IOException("bağlantı erken kapandı ($got/$expected)")
         } finally {
             connection.disconnect()
         }
