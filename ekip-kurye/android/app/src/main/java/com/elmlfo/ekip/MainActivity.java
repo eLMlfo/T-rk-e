@@ -63,15 +63,20 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         web.setBackgroundColor(0xFF12161C);
-        setContentView(web);
-        // Android 15 ekranı kenardan kenara çizer: üst saat çubuğu ve klavye için boşluk bırak
+        // WebView kendi iç boşluğunu (padding) yok sayar; o yüzden bir kutunun içine koyup boşluğu kutuya veriyoruz.
+        // Böylece üstte saat/şarj çubuğu, altta jest çubuğu ve klavye uygulamanın üstüne binmez (Android 15+).
+        final android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setBackgroundColor(0xFF12161C);
+        box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(box);
         if (Build.VERSION.SDK_INT >= 30) {
-            web.setOnApplyWindowInsetsListener((v, in) -> {
+            box.setOnApplyWindowInsetsListener((v, in) -> {
                 android.graphics.Insets bars = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime = in.getInsets(android.view.WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 return android.view.WindowInsets.CONSUMED;
             });
+            box.requestApplyInsets();
         }
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()

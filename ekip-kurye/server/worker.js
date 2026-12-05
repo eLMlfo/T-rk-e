@@ -34,6 +34,7 @@ let ready = false;
 async function init(env) {
   if (ready) return;
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
+  try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
   ready = true;
 }
 
@@ -54,6 +55,15 @@ async function verifyGithubOidc(jwt) {
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(sig), new TextEncoder().encode(h + '.' + pl));
   if (!ok) throw new Error('sig');
   return claims;
+}
+
+function iyelik(name) { // Tolga'nın, Umut'un, Salih'in
+  const n = String(name || '').trim().split(/\s+/)[0];
+  if (!n) return '';
+  const low = n.toLocaleLowerCase('tr');
+  const vs = low.match(/[aeıioöuü]/g); const v = vs ? vs[vs.length - 1] : 'e';
+  const h = { a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', i: 'i', ö: 'ü', ü: 'ü' }[v];
+  return n + "'" + (/[aeıioöuü]$/.test(low) ? 'n' : '') + h + 'n';
 }
 
 function newCode() {
@@ -233,6 +243,8 @@ async function route(req, env, url, p) {
   // Paketler
   if (p === '/api/packages' && m === 'POST') {
     const owner = +body.owner || null, carrier = +body.carrier || null, by = +body.by || null;
+    const count = Math.max(1, Math.min(3, +body.count || 1));
+    const grp = clean(body.grp, 40) || crypto.randomUUID().slice(0, 12);
     let photo = null;
     if (body.photo) {
       const b64 = String(body.photo).replace(/^data:image\/\w+;base64,/, '');
@@ -241,16 +253,22 @@ async function route(req, env, url, p) {
       photo = T + '-' + crypto.randomUUID();
       await env.FOTO.put(photo, bin, { expirationTtl: 36 * 3600 });
     }
-    const r = await env.DB.prepare(`INSERT INTO packages (team,owner_id,carrier_id,customer,address,phone,note,photo,state,created,updated,created_by)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(T, owner, carrier, clean(body.customer, 80), clean(body.address, 300),
-      clean(body.phone, 20), clean(body.note, 300), photo, body.state === 'yolda' ? 'yolda' : 'alindi', now, now, by).run();
+    if (body.grp) {
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM packages WHERE team=? AND grp=?').bind(T, grp).first();
+      if (n.n + count > 3) return err('En fazla 3 paket');
+    }
+    const ins = [];
+    for (let i = 0; i < count; i++) ins.push(env.DB.prepare(`INSERT INTO packages (team,owner_id,carrier_id,customer,address,phone,note,photo,state,created,updated,created_by,grp)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(T, owner, carrier, clean(body.customer, 80), clean(body.address, 300),
+      clean(body.phone, 20), clean(body.note, 300), i ? null : photo, body.state === 'yolda' ? 'yolda' : 'alindi', now, now, by, grp));
+    const res = await env.DB.batch(ins);
     if (carrier && owner && carrier !== owner) {
       const cn = await nameOf(env, T, carrier), on = await nameOf(env, T, owner);
-      await event(env, T, 'pkg', carrier, owner, `${cn}, ${on} adına paketi aldı: ${clean(body.customer, 40) || 'müşteri'}`);
+      await event(env, T, 'pkg', carrier, owner, body.grp ? `${cn} senin 1 paketini daha aldı 📦` : `${cn}, ${count === 1 ? 'senin paketini' : 'senin ' + count + ' paketini'} götürüyor 🛵`);
     } else if (carrier && by && carrier !== by) {
       await event(env, T, 'pkg', by, carrier, `${await nameOf(env, T, by)} sana paket verdi: ${clean(body.customer, 40) || 'müşteri'}`);
     }
-    return json({ id: r.meta.last_row_id });
+    return json({ id: res[0].meta.last_row_id, grp });
   }
   mm = p.match(/^\/api\/packages\/(\d+)$/);
   if (mm && m === 'PUT') {
@@ -265,7 +283,12 @@ async function route(req, env, url, p) {
         clean(body.phone ?? cur.phone, 20), clean(body.note ?? cur.note, 300), now, id).run();
     const by = +body.by || carrier;
     if (st === 'teslim' && cur.state !== 'teslim' && owner && owner !== by) {
-      await event(env, T, 'pkg', by, owner, `${await nameOf(env, T, by)} paketini teslim etti: ${cur.customer || 'müşteri'} ✅`);
+      let prog = '';
+      if (cur.grp) {
+        const g = await env.DB.prepare(`SELECT COUNT(*) AS n, SUM(state='teslim') AS d FROM packages WHERE team=? AND grp=?`).bind(T, cur.grp).first();
+        prog = ` (${g.d}/${g.n})`;
+      }
+      await event(env, T, 'pkg', by, owner, `${await nameOf(env, T, by)} paketini teslim etti${prog}${cur.customer ? ': ' + cur.customer : ''} ✅`);
     }
     if (carrier && carrier !== cur.carrier_id && carrier !== by) {
       await event(env, T, 'pkg', by, carrier, `${await nameOf(env, T, by)} paketi sana devretti: ${cur.customer || 'müşteri'}`);

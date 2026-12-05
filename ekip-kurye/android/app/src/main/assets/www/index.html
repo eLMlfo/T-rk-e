@@ -77,6 +77,21 @@ h3{font-size:15px;margin:14px 0 8px;color:var(--mut);text-transform:uppercase;le
 .qbig{font-size:19px;padding:22px;border-radius:20px}
 .alarm{animation:fl 1s infinite}
 @keyframes fl{50%{background:#5a1d10}}
+.hero{background:var(--card);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 28%,var(--card)),var(--card));border-radius:20px;padding:14px;margin-bottom:10px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.ht{font-size:20px;font-weight:800}
+.cnt{font-size:16px;color:var(--mut)}.cnt b{font-size:34px;color:var(--tx)}
+.pds{display:flex;gap:8px;margin:12px 0}.pds.sm{gap:4px;margin:0}
+.pd{flex:1;height:10px;border-radius:6px;background:#ffffff22;font-style:normal}.pds.sm .pd{width:14px;flex:none;height:8px}
+.pd.on{background:var(--ok)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:18px;padding:16px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600}
+.tile b{font-size:16px}.tile small{font-size:12px;color:var(--mut);font-weight:500;text-align:center}
+.tile .live{position:absolute;top:10px;right:10px;width:10px;height:10px;border-radius:50%;background:#555}.tile .live.on{background:var(--ok);box-shadow:0 0 0 4px #1db87433}
+.tag{background:#3a2f12;color:var(--warn);border-radius:10px;padding:2px 8px;font-size:12px}
+.warn{color:var(--warn)!important;font-weight:700}
+.line{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:6px}
+.num{color:var(--ok)}
+.nbtn{font-size:26px;font-weight:900;padding:16px 0;border-radius:16px}
 .colors{display:flex;gap:8px;flex-wrap:wrap}
 .colors b{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
 .colors b.act{border-color:#fff}
@@ -185,7 +200,7 @@ function status(c) {
   const other = mine.find((p) => p.owner_id && p.owner_id !== c.id);
   const live = c.active && c.loc_at && S.now - c.loc_at < 5 * 60e3;
   let txt;
-  if (other) txt = iyelik(cname(other.owner_id)) + ' paketinde';
+  if (other) { const g = groups().find((x) => x.items.some((p) => p.id === other.id)); txt = iyelik(cname(other.owner_id)) + ' paketinde' + (g && g.total > 1 ? ` (${g.done}/${g.total})` : ''); }
   else if (mine.length) txt = mine.length + ' paket götürüyor';
   else if (c.active) txt = 'Boşta';
   else txt = 'Mesai kapalı';
@@ -373,7 +388,7 @@ function renderMap() {
   const list = $('#mapList');
   const cs = S.couriers.slice().sort((a, b) => (b.active - a.active) || ((b.loc_at || 0) - (a.loc_at || 0)));
   list.innerHTML = `<div class="row" style="margin-bottom:4px"><b class="grow">${esc(S.team && S.team.name || '')}</b><button class="sm ghost" onclick="fitAll()">Herkesi göster</button></div>` +
-    cs.map((c) => { const st = status(c); return `<div class="cour" onclick="focusC(${c.id})"><span class="dot" style="background:${esc(c.color)};${st.live ? '' : 'opacity:.5'}">${esc(ini(c.name))}</span>
+    cs.map((c) => { const st = status(c); return `<div class="cour" onclick="personSheet(${c.id})"><span class="dot" style="background:${esc(c.color)};${st.live ? '' : 'opacity:.5'}">${esc(ini(c.name))}</span>
       <div class="grow"><b>${esc(c.name)}</b>${c.id === ME ? ' <span class="mut small">(sen)</span>' : ''}<div class="small ${st.other ? '' : 'mut'}" style="${st.other ? 'color:var(--warn);font-weight:700' : ''}">${esc(st.txt)}</div></div>
       <div class="small mut" style="text-align:right">${c.loc_at ? ago(c.loc_at) : ''}${st.live && c.speed > 3 ? '<br>' + Math.round(c.speed) + ' km/s' : ''}</div></div>`; }).join('');
   if (!map) return;
@@ -395,20 +410,103 @@ window.fitAll = () => { const ll = Object.values(markers).map((m) => m.getLatLng
 window.focusC = (id) => { const m = markers[id]; if (!m) return toast(first(id) + ' henüz konum paylaşmadı'); map.setView(m.getLatLng(), 16); m.openPopup(); };
 
 // ---------- paketler ----------
+// Paketler aynı "grp" ile gruplanır: "Mehmet, Tolga'nın 3 paketini götürüyor"
+function groups() {
+  const g = {};
+  for (const p of S.packages) {
+    const k = p.grp || ('p' + p.id);
+    (g[k] = g[k] || { key: k, owner: p.owner_id, carrier: p.carrier_id, items: [], created: p.created }).items.push(p);
+    g[k].created = Math.min(g[k].created, p.created);
+  }
+  return Object.values(g).map((x) => {
+    x.items.sort((a, b) => a.id - b.id);
+    x.total = x.items.length; x.done = x.items.filter((p) => p.state === 'teslim').length;
+    x.active = x.done < x.total; x.last = Math.max(...x.items.map((p) => p.updated || p.created));
+    x.info = x.items.find((p) => p.customer || p.address);
+    return x;
+  });
+}
+const dots = (d, t) => Array.from({ length: t }, (_, i) => `<i class="pd ${i < d ? 'on' : ''}"></i>`).join('');
+const av = (c, sz) => `<span class="dot" style="background:${esc(c ? c.color : '#555')};width:${sz}px;height:${sz}px;font-size:${Math.round(sz / 2.4)}px">${esc(ini(c ? c.name : '?'))}</span>`;
+
 function renderPaket() {
   const el = $('#pg-paket');
-  let ps = S.packages;
-  if (pFilter === 'aktif') ps = ps.filter((p) => p.state !== 'teslim');
-  if (pFilter === 'tasidigim') ps = ps.filter((p) => p.carrier_id === ME && p.state !== 'teslim');
-  if (pFilter === 'benim') ps = ps.filter((p) => p.owner_id === ME);
-  if (pFilter === 'teslim') ps = ps.filter((p) => p.state === 'teslim');
-  const f = (k, t) => `<button class="chip ${pFilter === k ? 'act' : ''}" onclick="setPF('${k}')">${t}</button>`;
-  el.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="p grow big" onclick="shotNew()">📸 Ekran görüntüsünden paket</button><button class="big" style="width:auto" onclick="pkgForm()">✍️</button></div>
-    <div class="chips">${f('aktif', 'Yoldakiler')}${f('tasidigim', 'Benim taşıdıklarım')}${f('benim', 'Benim paketlerim')}${f('teslim', 'Teslim edilenler')}</div>
-    ${ps.length ? ps.map(pkgCard).join('') : '<div class="empty">Burada paket yok.<br><span class="small">Sipariş ekranının ekran görüntüsünü alıp “📸” ile ekle — ad ve adresi ben okurum.</span></div>'}
-    <p class="mut small" style="text-align:center">Teslim edilen paketler ve fotoğraflar 12 saat sonra kendiliğinden silinir.</p>`;
+  const gs = groups();
+  const mine = gs.filter((g) => g.carrier === ME && g.owner !== ME && g.active);
+  const others = S.couriers.filter((c) => c.id !== ME);
+  const onRoad = gs.filter((g) => g.active && g.carrier !== ME && g.owner !== g.carrier);
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const today = {};
+  for (const g of gs) for (const p of g.items) if (p.state === 'teslim' && p.owner_id !== p.carrier_id && (p.updated || 0) >= midnight.getTime()) {
+    const k = p.carrier_id + '>' + p.owner_id; today[k] = (today[k] || 0) + 1;
+  }
+  let h = '';
+  for (const g of mine) {
+    const o = C(g.owner);
+    h += `<div class="hero" style="--c:${esc(o ? o.color : '#555')}">
+      <div class="row">${av(o, 52)}<div class="grow"><div class="small mut">Götürüyorsun</div><div class="ht">${esc(iyelik(cname(g.owner)))} paket${g.total > 1 ? 'leri' : 'i'}</div></div>
+        <div class="cnt"><b>${g.done}</b>/${g.total}</div></div>
+      <div class="pds">${dots(g.done, g.total)}</div>
+      ${g.info ? `<div class="small" style="margin:-4px 0 10px">${esc(g.info.customer || '')} ${g.info.address ? '· ' + esc(g.info.address) : ''}</div>` : ''}
+      <button class="ok big" onclick="deliverOne('${esc(g.key)}')">✅ Teslim ettim${g.total > 1 ? ` (${g.done + 1}. paket)` : ''}</button>
+      <div class="acts" style="justify-content:space-between">
+        ${g.total < 3 ? `<button class="sm" onclick="addOne('${esc(g.key)}')">＋1 paket</button>` : '<span></span>'}
+        <button class="sm" onclick="personSheet(${g.owner})">📍📞 ${esc(first(g.owner))}</button>
+        ${g.info && g.info.address ? `<button class="sm" onclick="navTo(${g.info.id})">🧭 Yol</button>` : ''}
+        <button class="sm ghost" onclick="cancelGrp('${esc(g.key)}')">İptal</button>
+      </div></div>`;
+  }
+  h += `<h3 style="margin-top:${mine.length ? 18 : 4}px">Kimin paketini aldın?</h3>
+    <div class="grid">${others.map((c) => {
+      const st = status(c);
+      const carried = gs.find((g) => g.owner === c.id && g.carrier !== c.id && g.active);
+      return `<button class="tile" onclick="personSheet(${c.id})" style="--c:${esc(c.color)}">
+        <span class="live ${st.live ? 'on' : ''}"></span>${av(c, 56)}
+        <b>${esc(c.name)}</b><small class="${st.other ? 'warn' : ''}">${esc(st.txt)}</small>
+        ${carried ? `<span class="tag">🛵 ${esc(first(carried.carrier))} ${carried.done}/${carried.total}</span>` : ''}</button>`;
+    }).join('') || '<div class="empty">Ekipte başka kurye yok. Ekip sekmesinden ekle.</div>'}</div>`;
+  if (onRoad.length) h += `<h3>Şu an yolda</h3>` + onRoad.map((g) => `<div class="line">${av(C(g.carrier), 30)}<div class="grow"><b>${esc(first(g.carrier))}</b> → ${esc(iyelik(cname(g.owner)))} paket${g.total > 1 ? 'leri' : 'i'}</div><span class="pds sm">${dots(g.done, g.total)}</span></div>`).join('');
+  const tk = Object.keys(today);
+  if (tk.length) h += `<h3>Bugün teslim edilenler</h3>` + tk.sort((a, b) => today[b] - today[a]).map((k) => { const [cr, ow] = k.split('>').map(Number);
+    return `<div class="line">${av(C(cr), 30)}<div class="grow"><b>${esc(first(cr))}</b> → ${esc(iyelik(cname(ow)))}</div><b class="num">${today[k]} paket ✓</b></div>`; }).join('');
+  h += `<button class="big ghost" style="margin-top:18px" onclick="shotNew()">📸 Adresli paket ekle (ekran görüntüsü)</button>`;
+  el.innerHTML = h;
 }
-window.setPF = (k) => { pFilter = k; renderPaket(); };
+function grpOf(key) { return groups().find((g) => g.key === key); }
+window.deliverOne = async (key) => {
+  const g = grpOf(key); if (!g) return;
+  const p = g.items.find((x) => x.state !== 'teslim'); if (!p) return;
+  try { await api('PUT', '/api/packages/' + p.id, { state: 'teslim', by: ME }); if (NATIVE) Android.vibrate();
+    toast(g.done + 1 >= g.total ? `Hepsi teslim 🎉 ${first(g.owner)}'a haber gitti` : `${g.done + 1}/${g.total} teslim ✅`); refresh(); } catch (e) { toast(e.message); }
+};
+window.addOne = async (key) => {
+  const g = grpOf(key); if (!g || g.total >= 3) return toast('En fazla 3 paket');
+  try { await api('POST', '/api/packages', { owner: g.owner, carrier: ME, by: ME, grp: g.items[0].grp || undefined, count: 1 }); refresh(); } catch (e) { toast(e.message); }
+};
+window.cancelGrp = async (key) => {
+  const g = grpOf(key); if (!g || !confirm('Teslim edilmeyen paketler silinsin mi?')) return;
+  try { for (const p of g.items) if (p.state !== 'teslim') await api('DELETE', '/api/packages/' + p.id); refresh(); } catch (e) { toast(e.message); }
+};
+window.takePkgs = async (owner, n) => {
+  closeModal();
+  try { await api('POST', '/api/packages', { owner, carrier: ME, by: ME, count: n }); toast(`${iyelik(cname(owner))} ${n} paketi sende 🛵`); if (NATIVE) Android.vibrate(); openTab('paket'); refresh(); } catch (e) { toast(e.message); }
+};
+function personSheet(id) {
+  const c = C(id); if (!c) return;
+  const st = status(c);
+  const me = id === ME;
+  openModal(`<div class="hd"><span></span><button class="sm ghost" onclick="closeModal()" style="margin-left:auto">✕</button></div>
+    <div style="text-align:center;margin-top:-6px">${av(c, 76)}<h2 style="margin:10px 0 2px">${esc(c.name)}</h2>
+      <div class="${st.other ? 'warn' : 'mut'}">${esc(st.txt)}</div>
+      <div class="small mut">${c.loc_at ? (st.live ? '🟢 Canlı · ' : '⚪ Son konum ') + ago(c.loc_at) : 'Henüz konum paylaşmadı'}</div></div>
+    ${me ? '' : `<label style="text-align:center;margin-top:18px">📦 ${esc(iyelik(c.name))} paketlerini aldın mı? Kaç tane?</label>
+      <div class="row">${[1, 2, 3].map((n) => `<button class="p grow nbtn" onclick="takePkgs(${id},${n})">${n}</button>`).join('')}</div>`}
+    <div class="row" style="margin-top:14px">
+      <button class="blue grow" onclick="closeModal();focusFromList(${id})">📍 Konumu</button>
+      ${c.phone ? `<button class="ok grow" onclick="callC(${id})">📞 Ara</button><button class="grow" onclick="waC(${id})">💬</button>` : ''}
+    </div>`);
+}
+window.personSheet = personSheet;
 function pkgCard(p) {
   const car = C(p.carrier_id), own = C(p.owner_id);
   const color = car ? car.color : '#555';
