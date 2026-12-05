@@ -42,19 +42,20 @@ jobs:
           if [ "$CODE" = "404" ]; then
             echo "İlk derleme: yeni imza anahtarı üretiliyor"
             P=$(openssl rand -hex 20)
+            echo "::add-mask::$P"
             keytool -genkeypair -keystore $KS -storetype PKCS12 -alias ekip -keyalg RSA -keysize 2048 -validity 20000 \
               -storepass "$P" -keypass "$P" -dname "CN=Ekip Kurye, O=elmlfo, C=TR"
             jq -n --arg k "$(base64 -w0 $KS)" --arg p "$P" '{keystore:$k, pass:$p}' > /tmp/up.json
-            curl -fsS -X PUT -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' --data @/tmp/up.json $SRV
+            curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' --data @/tmp/up.json $SRV
             rm /tmp/up.json
           elif [ "$CODE" = "200" ]; then
             jq -r .keystore /tmp/k.json | base64 -d > $KS
             P=$(jq -r .pass /tmp/k.json)
+            echo "::add-mask::$P"
           else
             echo "Anahtar alınamadı: HTTP $CODE"; exit 1
           fi
           rm -f /tmp/k.json
-          echo "::add-mask::$P"
           echo "EKIP_KEYPASS=$P" >> $GITHUB_ENV
           echo "EKIP_KEYSTORE=$KS" >> $GITHUB_ENV
       - name: Derle
