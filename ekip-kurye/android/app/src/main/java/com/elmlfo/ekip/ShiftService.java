@@ -85,8 +85,14 @@ public class ShiftService extends Service implements LocationListener {
         }
         channels();
         Notification n = ongoing();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        else startForeground(1, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(1, n);
+        } catch (Exception e) {
+            // Arka planda yeniden başlatma izni yoksa (Android 14+) sessizce dur; uygulama açılınca tekrar başlar.
+            stopSelf();
+            return START_NOT_STICKY;
+        }
 
         if (thread == null) {
             thread = new HandlerThread("mesai");

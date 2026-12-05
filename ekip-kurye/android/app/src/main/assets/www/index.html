@@ -260,6 +260,7 @@ function enterApp() {
   $('#setup').classList.add('hide');
   $('#hdr').classList.remove('hide'); $('#nav').classList.remove('hide');
   shiftOn = NATIVE ? Android.shiftOn() : !!webWatch;
+  reviveShift();
   openTab(tab); renderAll(); startPoll();
 }
 function startPoll() {
@@ -288,7 +289,9 @@ function beep() {
     [0, .35, .7].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.value = .3; o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); });
   } catch (e) {}
 }
-window.addEventListener('appresume', () => { if (TEAM && ME) { refresh().catch(() => {}); shiftOn = NATIVE ? Android.shiftOn() : shiftOn; renderHeader(); } checkUpdate(); });
+// Telefon mesai servisini kapattıysa (pil tasarrufu vb.) uygulama açılınca sessizce yeniden başlat
+function reviveShift() { if (NATIVE && store.get('shiftWanted', false) && !Android.shiftOn() && C(ME)) Android.startShift(JSON.stringify({ server: SERVER, team: TEAM, courier: ME, name: C(ME).name, avm: AVM })); }
+window.addEventListener('appresume', () => { if (TEAM && ME) { refresh().catch(() => {}); shiftOn = NATIVE ? Android.shiftOn() : shiftOn; reviveShift(); renderHeader(); } checkUpdate(); });
 
 function openTab(t) {
   tab = t; store.set('tab', t);
@@ -332,6 +335,7 @@ $('#whoBtn').onclick = () => {
 let webWatch = null;
 function startShift() {
   const c = C(ME); if (!c) return;
+  store.set('shiftWanted', true);
   if (NATIVE) { Android.startShift(JSON.stringify({ server: SERVER, team: TEAM, courier: ME, name: c.name, avm: AVM })); return; }
   if (!navigator.geolocation) return toast('Bu cihazda konum yok');
   if (webWatch) navigator.geolocation.clearWatch(webWatch);
@@ -343,6 +347,7 @@ function startShift() {
   onShift(true);
 }
 function stopShift() {
+  store.set('shiftWanted', false);
   if (NATIVE) Android.stopShift();
   else { if (webWatch) navigator.geolocation.clearWatch(webWatch); webWatch = null; if (ME) api('POST', '/api/loc', { courier: ME, active: false }).catch(() => {}); onShift(false); }
 }

@@ -165,6 +165,19 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
     }
 
+    /** Pil tasarrufu mesaiyi öldürmesin diye bir kez sorar. */
+    private void askBattery() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            SharedPreferences sp = getSharedPreferences(ShiftService.PREFS, MODE_PRIVATE);
+            if (pm.isIgnoringBatteryOptimizations(getPackageName()) || sp.getBoolean("batteryAsked", false)) return;
+            sp.edit().putBoolean("batteryAsked", true).apply();
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
     private int versionCode() {
         try {
             PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -202,7 +215,7 @@ public class MainActivity extends Activity {
             if (pendingShift != null) {
                 String c = pendingShift;
                 pendingShift = null;
-                if (ok) startShiftNow(c);
+                if (hasLoc()) startShiftNow(c);
                 else js("window.toast && toast('Konum izni verilmedi, mesai açılamadı')");
             }
         }
@@ -361,14 +374,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void startShift(final String cfg) {
             ui.post(() -> {
-                if (Build.VERSION.SDK_INT >= 33
-                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+                java.util.ArrayList<String> need = new java.util.ArrayList<>();
+                if (!hasLoc()) {
+                    need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+                    need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
                 }
-                if (hasLoc()) startShiftNow(cfg);
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    need.add(Manifest.permission.POST_NOTIFICATIONS);
+                askBattery();
+                if (need.isEmpty()) startShiftNow(cfg);
                 else {
                     pendingShift = cfg;
-                    askLoc();
+                    requestPermissions(need.toArray(new String[0]), REQ_LOC);
                 }
             });
         }
