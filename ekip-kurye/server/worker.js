@@ -1,0 +1,307 @@
+// Ekip Kurye sunucusu (Cloudflare Worker + D1 + KV).
+// Ekip kodu (X-Team başlığı) hem kimlik hem anahtar görevi görür.
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS teams (code TEXT PRIMARY KEY, name TEXT, created INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS couriers (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, name TEXT, phone TEXT, color TEXT,
+     lat REAL, lng REAL, acc REAL, speed REAL, loc_at INTEGER, active INTEGER DEFAULT 0, device TEXT, created INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, owner_id INTEGER, carrier_id INTEGER,
+     customer TEXT, address TEXT, phone TEXT, note TEXT, photo TEXT, state TEXT, created INTEGER, updated INTEGER, created_by INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, courier_id INTEGER, state TEXT,
+     created INTEGER, done_by INTEGER, done_at INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, type TEXT, from_id INTEGER,
+     target_id INTEGER, text TEXT, created INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS ix_c ON couriers(team)`,
+  `CREATE INDEX IF NOT EXISTS ix_p ON packages(team)`,
+  `CREATE INDEX IF NOT EXISTS ix_q ON queue(team)`,
+  `CREATE INDEX IF NOT EXISTS ix_e ON events(team, id)`,
+];
+
+const COLORS = ['#FF5A36', '#2E86DE', '#10AC84', '#F39C12', '#8E44AD', '#E84393', '#00A8A8', '#6C5CE7', '#D35400', '#27AE60'];
+const HOUR = 3600e3;
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type,X-Team',
+  'Access-Control-Max-Age': '86400',
+};
+const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json; charset=utf-8', ...cors } });
+const err = (m, s = 400) => json({ error: m }, s);
+const clean = (v, n = 200) => (v == null ? '' : String(v)).trim().slice(0, n);
+
+let ready = false;
+async function init(env) {
+  if (ready) return;
+  await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
+  ready = true;
+}
+
+const b64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function verifyGithubOidc(jwt) {
+  const [h, pl, sig] = jwt.split('.');
+  const head = JSON.parse(new TextDecoder().decode(b64url(h)));
+  const claims = JSON.parse(new TextDecoder().decode(b64url(pl)));
+  if (head.alg !== 'RS256') throw new Error('alg');
+  if (claims.iss !== 'https://token.actions.githubusercontent.com') throw new Error('iss');
+  const now = Date.now() / 1000;
+  if (!(claims.exp > now) || (claims.nbf && claims.nbf > now + 60)) throw new Error('exp');
+  const jwks = await fetch('https://token.actions.githubusercontent.com/.well-known/jwks').then((r) => r.json());
+  const jwk = jwks.keys.find((k) => k.kid === head.kid);
+  if (!jwk) throw new Error('kid');
+  const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true },
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(sig), new TextEncoder().encode(h + '.' + pl));
+  if (!ok) throw new Error('sig');
+  return claims;
+}
+
+function newCode() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(b, (x) => a[x % a.length]).join('');
+}
+
+async function event(env, team, type, from, target, text) {
+  await env.DB.prepare('INSERT INTO events (team,type,from_id,target_id,text,created) VALUES (?,?,?,?,?,?)')
+    .bind(team, type, from || null, target || null, text, Date.now()).run();
+}
+
+async function nameOf(env, team, id) {
+  if (!id) return '';
+  const r = await env.DB.prepare('SELECT name FROM couriers WHERE id=? AND team=?').bind(id, team).first();
+  return r ? r.name : '';
+}
+
+async function cleanup(env, team) {
+  const now = Date.now();
+  const old = await env.DB.prepare(`SELECT id, photo FROM packages WHERE team=? AND state='teslim' AND updated < ?`)
+    .bind(team, now - 12 * HOUR).all();
+  for (const p of old.results) if (p.photo) await env.FOTO.delete(p.photo);
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM packages WHERE team=? AND state='teslim' AND updated < ?`).bind(team, now - 12 * HOUR),
+    env.DB.prepare(`DELETE FROM packages WHERE team=? AND created < ?`).bind(team, now - 48 * HOUR),
+    env.DB.prepare(`DELETE FROM queue WHERE team=? AND created < ?`).bind(team, now - 12 * HOUR),
+    env.DB.prepare(`DELETE FROM events WHERE team=? AND created < ?`).bind(team, now - 48 * HOUR),
+  ]);
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const url = new URL(req.url);
+    const p = url.pathname.replace(/\/+$/, '');
+    if (p === '' || p === '/') return new Response('Ekip Kurye sunucusu çalışıyor', { headers: cors });
+    try {
+      await init(env);
+      return await route(req, env, url, p);
+    } catch (e) {
+      return err('Sunucu hatası: ' + e.message, 500);
+    }
+  },
+};
+
+async function route(req, env, url, p) {
+  const m = req.method;
+  const body = m === 'POST' || m === 'PUT' ? await req.json().catch(() => ({})) : {};
+  const now = Date.now();
+
+  // APK imza anahtarı: sadece bu deponun "ekip" dalındaki GitHub Actions derlemesine verilir (OIDC ile doğrulanır)
+  // İlk derlemede anahtar yoksa derleme kendisi üretip buraya bir kez yükler; sonra hep aynısı kullanılır.
+  if (p === '/ci/keystore' && (m === 'POST' || m === 'PUT')) {
+    const tok = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const claims = await verifyGithubOidc(tok).catch(() => null);
+    if (!claims || claims.aud !== 'ekip-kurye' || String(claims.repository).toLowerCase() !== 'elmlfo/t-rk-e' || claims.ref !== 'refs/heads/ekip')
+      return err('Yetkisiz', 401);
+    const ks = await env.FOTO.get('ci:keystore'), pass = await env.FOTO.get('ci:keypass');
+    if (m === 'PUT') {
+      if (ks) return err('Anahtar zaten var', 409);
+      if (!body.keystore || !body.pass) return err('Eksik');
+      await env.FOTO.put('ci:keystore', String(body.keystore));
+      await env.FOTO.put('ci:keypass', String(body.pass));
+      return json({ ok: true });
+    }
+    if (!ks || !pass) return json({ missing: true }, 404);
+    return json({ keystore: ks, pass });
+  }
+
+  // Yeni ekip oluştur
+  if (p === '/api/team' && m === 'POST') {
+    const name = clean(body.name, 60) || 'Ekibimiz';
+    let code;
+    for (let i = 0; i < 5; i++) {
+      code = newCode();
+      if (!(await env.DB.prepare('SELECT 1 FROM teams WHERE code=?').bind(code).first())) break;
+    }
+    await env.DB.prepare('INSERT INTO teams (code,name,created) VALUES (?,?,?)').bind(code, name, now).run();
+    return json({ code, name });
+  }
+
+  // Fotoğraf (ekip kodu sorgu parametresinde, <img> için)
+  let mm = p.match(/^\/api\/photo\/([\w-]+)$/);
+  if (mm && m === 'GET') {
+    const t = clean(url.searchParams.get('t'), 12).toUpperCase();
+    if (!mm[1].startsWith(t + '-')) return err('Yok', 404);
+    const v = await env.FOTO.get(mm[1], 'arrayBuffer');
+    if (!v) return err('Fotoğraf silinmiş', 404);
+    return new Response(v, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400', ...cors } });
+  }
+
+  // Buradan sonrası ekip kodu ister
+  const code = clean(req.headers.get('X-Team') || url.searchParams.get('t'), 12).toUpperCase();
+  const team = code && (await env.DB.prepare('SELECT code,name FROM teams WHERE code=?').bind(code).first());
+  if (!team) return err('Ekip kodu yanlış', 403);
+  const T = team.code;
+
+  if (p === '/api/team' && m === 'GET') {
+    const c = await env.DB.prepare('SELECT id,name,phone,color FROM couriers WHERE team=? ORDER BY id').bind(T).all();
+    return json({ team, couriers: c.results });
+  }
+  if (p === '/api/team' && m === 'PUT') {
+    const name = clean(body.name, 60);
+    if (name) await env.DB.prepare('UPDATE teams SET name=? WHERE code=?').bind(name, T).run();
+    return json({ ok: true });
+  }
+
+  // Tüm durum (uygulama açıkken birkaç saniyede bir)
+  if (p === '/api/state' && m === 'GET') {
+    if (Math.random() < 0.05) await cleanup(env, T);
+    const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
+    const [c, pk, q, ev] = await env.DB.batch([
+      env.DB.prepare('SELECT id,name,phone,color,lat,lng,acc,speed,loc_at,active FROM couriers WHERE team=? ORDER BY id').bind(T),
+      env.DB.prepare(`SELECT * FROM packages WHERE team=? AND (state!='teslim' OR updated > ?) ORDER BY id DESC`).bind(T, now - 12 * HOUR),
+      env.DB.prepare(`SELECT * FROM queue WHERE team=? AND (state='bekliyor' OR done_at > ?) ORDER BY id`).bind(T, now - 2 * HOUR),
+      since
+        ? env.DB.prepare('SELECT * FROM events WHERE team=? AND id>? ORDER BY id LIMIT 50').bind(T, since)
+        : env.DB.prepare('SELECT * FROM events WHERE team=? ORDER BY id DESC LIMIT 1').bind(T),
+    ]);
+    return json({ team, now, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
+  }
+
+  // Bildirimler (telefondaki arka plan servisi okur)
+  if (p === '/api/events' && m === 'GET') {
+    const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
+    if (!since) {
+      const r = await env.DB.prepare('SELECT MAX(id) AS id FROM events WHERE team=?').bind(T).first();
+      return json({ events: [], last: (r && r.id) || 0 });
+    }
+    const ev = await env.DB.prepare('SELECT * FROM events WHERE team=? AND id>? ORDER BY id LIMIT 30').bind(T, since).all();
+    const last = ev.results.length ? ev.results[ev.results.length - 1].id : since;
+    return json({ events: ev.results, last });
+  }
+
+  // Kuryeler
+  if (p === '/api/couriers' && m === 'POST') {
+    const name = clean(body.name, 40);
+    if (!name) return err('İsim gerekli');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM couriers WHERE team=?').bind(T).first();
+    if (n.n >= 30) return err('En fazla 30 kurye');
+    const color = clean(body.color, 9) || COLORS[n.n % COLORS.length];
+    const r = await env.DB.prepare('INSERT INTO couriers (team,name,phone,color,created) VALUES (?,?,?,?,?)')
+      .bind(T, name, clean(body.phone, 20), color, now).run();
+    return json({ id: r.meta.last_row_id });
+  }
+  mm = p.match(/^\/api\/couriers\/(\d+)$/);
+  if (mm && m === 'PUT') {
+    const id = +mm[1];
+    const cur = await env.DB.prepare('SELECT * FROM couriers WHERE id=? AND team=?').bind(id, T).first();
+    if (!cur) return err('Kurye yok', 404);
+    await env.DB.prepare('UPDATE couriers SET name=?, phone=?, color=? WHERE id=?')
+      .bind(clean(body.name ?? cur.name, 40) || cur.name, clean(body.phone ?? cur.phone, 20), clean(body.color ?? cur.color, 9), id).run();
+    return json({ ok: true });
+  }
+  if (mm && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM couriers WHERE id=? AND team=?').bind(+mm[1], T).run();
+    return json({ ok: true });
+  }
+
+  // Konum
+  if (p === '/api/loc' && m === 'POST') {
+    const id = +body.courier;
+    if (!id) return err('Kurye seçilmedi');
+    if (body.active === false || body.active === 0) {
+      await env.DB.prepare('UPDATE couriers SET active=0 WHERE id=? AND team=?').bind(id, T).run();
+      return json({ ok: true });
+    }
+    const lat = +body.lat, lng = +body.lng;
+    if (!isFinite(lat) || !isFinite(lng)) return err('Konum yok');
+    await env.DB.prepare('UPDATE couriers SET lat=?,lng=?,acc=?,speed=?,loc_at=?,active=1,device=? WHERE id=? AND team=?')
+      .bind(lat, lng, +body.acc || null, +body.speed || null, now, clean(body.device, 40), id, T).run();
+    return json({ ok: true });
+  }
+
+  // Paketler
+  if (p === '/api/packages' && m === 'POST') {
+    const owner = +body.owner || null, carrier = +body.carrier || null, by = +body.by || null;
+    let photo = null;
+    if (body.photo) {
+      const b64 = String(body.photo).replace(/^data:image\/\w+;base64,/, '');
+      if (b64.length > 2_000_000) return err('Fotoğraf çok büyük');
+      const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      photo = T + '-' + crypto.randomUUID();
+      await env.FOTO.put(photo, bin, { expirationTtl: 36 * 3600 });
+    }
+    const r = await env.DB.prepare(`INSERT INTO packages (team,owner_id,carrier_id,customer,address,phone,note,photo,state,created,updated,created_by)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(T, owner, carrier, clean(body.customer, 80), clean(body.address, 300),
+      clean(body.phone, 20), clean(body.note, 300), photo, body.state === 'yolda' ? 'yolda' : 'alindi', now, now, by).run();
+    if (carrier && owner && carrier !== owner) {
+      const cn = await nameOf(env, T, carrier), on = await nameOf(env, T, owner);
+      await event(env, T, 'pkg', carrier, owner, `${cn}, ${on} adına paketi aldı: ${clean(body.customer, 40) || 'müşteri'}`);
+    } else if (carrier && by && carrier !== by) {
+      await event(env, T, 'pkg', by, carrier, `${await nameOf(env, T, by)} sana paket verdi: ${clean(body.customer, 40) || 'müşteri'}`);
+    }
+    return json({ id: r.meta.last_row_id });
+  }
+  mm = p.match(/^\/api\/packages\/(\d+)$/);
+  if (mm && m === 'PUT') {
+    const id = +mm[1];
+    const cur = await env.DB.prepare('SELECT * FROM packages WHERE id=? AND team=?').bind(id, T).first();
+    if (!cur) return err('Paket yok', 404);
+    const st = ['alindi', 'yolda', 'teslim'].includes(body.state) ? body.state : cur.state;
+    const carrier = body.carrier !== undefined ? +body.carrier || null : cur.carrier_id;
+    const owner = body.owner !== undefined ? +body.owner || null : cur.owner_id;
+    await env.DB.prepare(`UPDATE packages SET state=?, carrier_id=?, owner_id=?, customer=?, address=?, phone=?, note=?, updated=? WHERE id=?`)
+      .bind(st, carrier, owner, clean(body.customer ?? cur.customer, 80), clean(body.address ?? cur.address, 300),
+        clean(body.phone ?? cur.phone, 20), clean(body.note ?? cur.note, 300), now, id).run();
+    const by = +body.by || carrier;
+    if (st === 'teslim' && cur.state !== 'teslim' && owner && owner !== by) {
+      await event(env, T, 'pkg', by, owner, `${await nameOf(env, T, by)} paketini teslim etti: ${cur.customer || 'müşteri'} ✅`);
+    }
+    if (carrier && carrier !== cur.carrier_id && carrier !== by) {
+      await event(env, T, 'pkg', by, carrier, `${await nameOf(env, T, by)} paketi sana devretti: ${cur.customer || 'müşteri'}`);
+    }
+    return json({ ok: true });
+  }
+  if (mm && m === 'DELETE') {
+    const cur = await env.DB.prepare('SELECT photo FROM packages WHERE id=? AND team=?').bind(+mm[1], T).first();
+    if (cur && cur.photo) await env.FOTO.delete(cur.photo);
+    await env.DB.prepare('DELETE FROM packages WHERE id=? AND team=?').bind(+mm[1], T).run();
+    return json({ ok: true });
+  }
+
+  // AVM sırası
+  if (p === '/api/queue' && m === 'POST') {
+    const id = +body.courier;
+    if (!id) return err('Kurye seçilmedi');
+    const open = await env.DB.prepare(`SELECT id FROM queue WHERE team=? AND courier_id=? AND state='bekliyor'`).bind(T, id).first();
+    if (open) return json({ id: open.id, already: true });
+    const r = await env.DB.prepare('INSERT INTO queue (team,courier_id,state,created) VALUES (?,?,?,?)').bind(T, id, 'bekliyor', now).run();
+    await event(env, T, 'queue', id, null, `${await nameOf(env, T, id)} sıraya girmek istiyor 🔔`);
+    return json({ id: r.meta.last_row_id });
+  }
+  mm = p.match(/^\/api\/queue\/(\d+)$/);
+  if (mm && m === 'PUT') {
+    const q = await env.DB.prepare('SELECT * FROM queue WHERE id=? AND team=?').bind(+mm[1], T).first();
+    if (!q) return err('İstek yok', 404);
+    const by = +body.by || null;
+    await env.DB.prepare(`UPDATE queue SET state='alindi', done_by=?, done_at=? WHERE id=?`).bind(by, now, q.id).run();
+    await event(env, T, 'queue_ok', by, q.courier_id, `${(await nameOf(env, T, by)) || 'AVM'} seni sıraya aldı ✅`);
+    return json({ ok: true });
+  }
+  if (mm && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM queue WHERE id=? AND team=?').bind(+mm[1], T).run();
+    return json({ ok: true });
+  }
+
+  return err('Bulunamadı', 404);
+}

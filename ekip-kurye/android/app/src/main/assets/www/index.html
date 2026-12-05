@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ekip Kurye</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{--bg:#12161C;--card:#1C222B;--card2:#252D38;--line:#323C4A;--tx:#EEF2F6;--mut:#8C99A8;--acc:#FF5A36;--ok:#1DB874;--warn:#F5A623;--blue:#3A8DFF;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:11px 14px;background:var(--card2);font-weight:600}
+button:active{transform:scale(.97)}
+button.p{background:var(--acc);color:#fff}
+button.ok{background:var(--ok);color:#fff}
+button.blue{background:var(--blue);color:#fff}
+button.ghost{background:transparent;border:1px solid var(--line)}
+button.sm{padding:7px 10px;font-size:13px;border-radius:10px}
+button[disabled]{opacity:.45}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:64px}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.hide{display:none!important}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+header .who{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:7px 10px;min-width:0}
+header .who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .who small{color:var(--mut);display:block;font-size:11px}
+.dot{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none;font-size:13px}
+#shiftBtn{min-width:104px}
+#shiftBtn.on{background:var(--ok);color:#fff}
+#upd{background:linear-gradient(90deg,#3A8DFF,#6C5CE7);padding:10px 12px;display:flex;gap:10px;align-items:center}
+#upd span{flex:1;font-weight:600}
+main{flex:1;overflow:auto;position:relative}
+.page{padding:12px;padding-bottom:24px}
+#pg-harita{padding:0;height:100%;display:flex;flex-direction:column}
+#map{flex:1;min-height:240px;background:#0d1015}
+#mapList{max-height:38%;overflow:auto;padding:8px 10px;border-top:1px solid var(--line)}
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border-radius:0;padding:9px 2px 8px;color:var(--mut);font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button i{font-style:normal;font-size:21px;line-height:1}
+nav button.act{color:var(--acc)}
+nav .badge{position:absolute;top:4px;left:56%;background:var(--acc);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;min-width:16px}
+.card{background:var(--card);border-radius:var(--r);padding:12px;margin-bottom:10px;border-left:5px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut)}
+.small{font-size:12.5px}
+h2{font-size:18px;margin:6px 0 12px}
+h3{font-size:15px;margin:14px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700;background:var(--card2)}
+.pill.alindi{background:#3a2f12;color:var(--warn)}
+.pill.yolda{background:#13284a;color:#7fb2ff}
+.pill.teslim{background:#103626;color:#4be3a0}
+.chips{display:flex;gap:6px;overflow:auto;padding-bottom:4px;margin-bottom:8px}
+.chip{white-space:nowrap;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:7px 12px;font-size:13px;font-weight:600}
+.chip.act{background:var(--acc);border-color:var(--acc);color:#fff}
+.big{width:100%;padding:16px;font-size:16px;border-radius:16px}
+.pkg .title{font-weight:800;font-size:15.5px}
+.pkg .addr{margin:6px 0;white-space:pre-wrap}
+.pkg img.th{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none;background:#000}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.cour{display:flex;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)}
+.cour:last-child{border-bottom:0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;display:flex;align-items:flex-end}
+.sheet{background:var(--bg);width:100%;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px 22px;border-top:1px solid var(--line)}
+.sheet .hd{display:flex;align-items:center;margin-bottom:6px}
+.sheet .hd h2{flex:1;margin:0}
+.ocr{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow:auto;background:var(--card);padding:8px;border-radius:12px}
+.ocr span{background:var(--card2);border-radius:8px;padding:4px 8px;font-size:12.5px}
+.ocr span:active{background:var(--acc)}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#000d;color:#fff;padding:11px 16px;border-radius:14px;z-index:3000;max-width:90%;text-align:center;font-weight:600;transition:opacity .3s}
+.qbig{font-size:19px;padding:22px;border-radius:20px}
+.alarm{animation:fl 1s infinite}
+@keyframes fl{50%{background:#5a1d10}}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors b{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.colors b.act{border-color:#fff}
+.code{font-size:28px;letter-spacing:.2em;font-weight:900;text-align:center;background:var(--card2);border-radius:14px;padding:12px;user-select:all}
+.leaflet-container{background:#0d1015}
+.mk{border-radius:50%;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 2px 8px #0008;font-size:13px}
+.mk.off{opacity:.45;filter:grayscale(.6)}
+.leaflet-popup-content{margin:10px 12px;font:14px system-ui}
+.full{position:fixed;inset:0;background:#000;z-index:4000;display:flex;align-items:center;justify-content:center}
+.full img{max-width:100%;max-height:100%}
+.setup{padding:24px 16px;max-width:520px;margin:0 auto}
+.logo{font-size:44px;text-align:center;margin-top:20px}
+.prog{height:6px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:6px}
+.prog div{height:100%;background:#fff;width:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="upd" class="hide"><span id="updTxt">Yeni sürüm var</span><button class="sm" id="updBtn">Güncelle</button></div>
+  <header id="hdr" class="hide">
+    <div class="who" id="whoBtn"><span class="dot" id="meDot">?</span><div class="grow"><b id="meName">Seç</b><small id="meSub">Ben kimim? (değiştir)</small></div></div>
+    <button id="shiftBtn">Mesai kapalı</button>
+  </header>
+  <main id="main">
+    <div id="setup" class="setup hide"></div>
+    <section id="pg-harita" class="hide"><div id="map"></div><div id="mapList"></div></section>
+    <section id="pg-paket" class="page hide"></section>
+    <section id="pg-sira" class="page hide"></section>
+    <section id="pg-ekip" class="page hide"></section>
+  </main>
+  <nav id="nav" class="hide">
+    <button data-t="harita"><i>🗺️</i>Harita</button>
+    <button data-t="paket"><i>📦</i>Paketler<span class="badge hide" id="bPaket"></span></button>
+    <button data-t="sira"><i>🔔</i>AVM Sıra<span class="badge hide" id="bSira"></span></button>
+    <button data-t="ekip"><i>👥</i>Ekip</button>
+  </nav>
+</div>
+<div id="toast" class="hide"></div>
+<div id="modal" class="modal hide"><div class="sheet" id="sheet"></div></div>
+
+<script src="lib/leaflet.js"></script>
+<script>
+'use strict';
+const SERVER = 'https://ekip-kurye.oneopen773.workers.dev';
+const GH_RELEASE = 'https://api.github.com/repos/eLMlfo/T-rk-e/releases/tags/ekip-apk';
+const NATIVE = typeof window.Android !== 'undefined';
+const COLORS = ['#FF5A36','#2E86DE','#10AC84','#F39C12','#8E44AD','#E84393','#00A8A8','#6C5CE7','#D35400','#27AE60'];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- yerel ayarlar ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ek_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ek_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('ek_' + k); } catch (e) {} },
+};
+let TEAM = store.get('team', null);      // ekip kodu
+let ME = store.get('me', 0);             // kurye id
+let AVM = store.get('avm', false);       // bu telefon AVM'de mi
+let S = { team: null, couriers: [], packages: [], queue: [], now: Date.now() };
+let lastEv = 0, tab = store.get('tab', 'harita'), pFilter = 'aktif', pollT = null, shiftOn = false;
+
+// ---------- sunucu ----------
+async function api(method, path, body) {
+  const r = await fetch(SERVER + path, {
+    method, headers: { 'Content-Type': 'application/json', 'X-Team': TEAM || '' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('Hata ' + r.status));
+  return d;
+}
+
+function toast(m, ms) {
+  const t = $('#toast'); t.textContent = m; t.classList.remove('hide'); t.style.opacity = 1;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.opacity = 0; setTimeout(() => t.classList.add('hide'), 300); }, ms || 2600);
+}
+window.toast = toast;
+
+// ---------- Türkçe ek ----------
+function iyelik(name) { // Tolga'nın, Umut'un, Salih'in, Aykut'un
+  if (!name) return '';
+  const n = name.trim().split(/\s+/)[0];
+  const low = n.toLocaleLowerCase('tr');
+  const vs = low.match(/[aeıioöuü]/g); const v = vs ? vs[vs.length - 1] : 'e';
+  const h = { a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', i: 'i', ö: 'ü', ü: 'ü' }[v];
+  const endsV = /[aeıioöuü]$/.test(low);
+  return n + "'" + (endsV ? 'n' : '') + h + 'n';
+}
+const C = (id) => S.couriers.find((c) => c.id === id);
+const cname = (id) => (C(id) || {}).name || '—';
+const first = (id) => cname(id).split(' ')[0];
+const ini = (n) => (n || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toLocaleUpperCase('tr');
+function ago(t) {
+  if (!t) return 'hiç';
+  const s = Math.max(0, Math.round((S.now - t) / 1000));
+  if (s < 60) return 'şimdi';
+  if (s < 3600) return Math.round(s / 60) + ' dk önce';
+  if (s < 86400) return Math.round(s / 3600) + ' sa önce';
+  return Math.round(s / 86400) + ' gün önce';
+}
+const hhmm = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+function status(c) {
+  const mine = S.packages.filter((p) => p.carrier_id === c.id && p.state !== 'teslim');
+  const other = mine.find((p) => p.owner_id && p.owner_id !== c.id);
+  const live = c.active && c.loc_at && S.now - c.loc_at < 5 * 60e3;
+  let txt;
+  if (other) txt = iyelik(cname(other.owner_id)) + ' paketinde';
+  else if (mine.length) txt = mine.length + ' paket götürüyor';
+  else if (c.active) txt = 'Boşta';
+  else txt = 'Mesai kapalı';
+  const q = S.queue.find((x) => x.courier_id === c.id && x.state === 'bekliyor');
+  if (q) txt += ' · sıra bekliyor';
+  return { txt, live, other, count: mine.length };
+}
+
+// ---------- kurulum ----------
+function showSetup(step) {
+  ['#hdr', '#nav', '#pg-harita', '#pg-paket', '#pg-sira', '#pg-ekip'].forEach((s) => $(s).classList.add('hide'));
+  const el = $('#setup'); el.classList.remove('hide');
+  if (step === 'who') {
+    el.innerHTML = `<div class="logo">🛵</div><h2 style="text-align:center">Sen kimsin?</h2>
+      <p class="mut small" style="text-align:center">Telefonu kim kullanıyorsa onu seç. Sonra üstten değiştirebilirsin.</p>
+      <div id="whoList"></div>
+      <button class="big ghost" style="margin-top:10px" onclick="courierForm()">＋ Yeni kurye oluştur</button>
+      <button class="big ghost" style="margin-top:10px" onclick="leaveTeam()">Ekipten çık</button>`;
+    const l = $('#whoList');
+    l.innerHTML = S.couriers.length ? S.couriers.map((c) => `<button class="big" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;text-align:left" onclick="pickMe(${c.id})">
+      <span class="dot" style="background:${esc(c.color)}">${esc(ini(c.name))}</span><span class="grow">${esc(c.name)}<br><small class="mut">${esc(c.phone || '')}</small></span></button>`).join('')
+      : '<div class="empty">Henüz kurye yok. Kendini ekleyerek başla 👇</div>';
+    return;
+  }
+  el.innerHTML = `<div class="logo">🛵</div><h2 style="text-align:center">Ekip Kurye</h2>
+    <p class="mut" style="text-align:center">Kim nerede, kimin paketini kim atıyor, AVM sırası — hepsi tek yerde.</p>
+    <div class="card"><b>Ekibin var mı?</b><p class="mut small">Arkadaşın ekibi kurduysa ondan 8 harfli ekip kodunu iste.</p>
+      <input id="joinCode" placeholder="Ekip kodu (ör. K7MX2QPA)" autocapitalize="characters" maxlength="8" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800">
+      <button class="big blue" style="margin-top:10px" onclick="joinTeam()">Ekibe katıl</button></div>
+    <div class="card"><b>Yeni ekip kur</b><p class="mut small">İlk kuran sensen buradan. Kod oluşur, arkadaşlarına atarsın.</p>
+      <input id="newTeam" placeholder="Ekip adı (ör. Manavgat Fiyuu)">
+      <button class="big p" style="margin-top:10px" onclick="createTeam()">Ekibi kur</button></div>`;
+}
+async function joinTeam() {
+  const code = ($('#joinCode').value || '').trim().toUpperCase();
+  if (code.length < 6) return toast('Kodu tam yaz');
+  TEAM = code;
+  try { await api('GET', '/api/team'); store.set('team', TEAM); boot(); }
+  catch (e) { TEAM = null; toast(e.message); }
+}
+async function createTeam() {
+  try {
+    const r = await fetch(SERVER + '/api/team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#newTeam').value }) }).then((x) => x.json());
+    if (!r.code) throw new Error(r.error || 'Kurulamadı');
+    TEAM = r.code; store.set('team', TEAM); toast('Ekip kuruldu! Kod: ' + r.code, 4000); boot();
+  } catch (e) { toast(e.message); }
+}
+function leaveTeam() {
+  if (!confirm('Bu telefondan ekipten çıkılsın mı? (Ekip silinmez)')) return;
+  stopShift(); store.del('team'); store.del('me'); TEAM = null; ME = 0; location.reload();
+}
+function pickMe(id) {
+  const old = ME; ME = id; store.set('me', ME); closeModal();
+  if (shiftOn && old && old !== id) { api('POST', '/api/loc', { courier: old, active: false }).catch(() => {}); startShift(); }
+  enterApp();
+}
+window.pickMe = pickMe; window.joinTeam = joinTeam; window.createTeam = createTeam; window.leaveTeam = leaveTeam;
+
+// ---------- ana akış ----------
+async function boot() {
+  if (!TEAM) return showSetup('team');
+  try { await refresh(true); }
+  catch (e) {
+    if (/Ekip kodu/.test(e.message)) { store.del('team'); TEAM = null; return showSetup('team'); }
+    toast('İnternet yok gibi: ' + e.message);
+  }
+  if (!ME || !C(ME)) return showSetup('who');
+  enterApp();
+}
+function enterApp() {
+  if (!C(ME)) return showSetup('who');
+  $('#setup').classList.add('hide');
+  $('#hdr').classList.remove('hide'); $('#nav').classList.remove('hide');
+  shiftOn = NATIVE ? Android.shiftOn() : !!webWatch;
+  openTab(tab); renderAll(); startPoll();
+}
+function startPoll() {
+  clearInterval(pollT);
+  pollT = setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 4000);
+}
+async function refresh(quiet) {
+  const d = await api('GET', '/api/state?since=' + lastEv);
+  const firstLoad = !lastEv;
+  S = d; S.now = d.now;
+  if (!firstLoad) for (const e of d.events || []) onEvent(e);
+  lastEv = d.last || lastEv;
+  if (!quiet) renderAll();
+}
+function onEvent(e) {
+  if (e.from_id === ME) return;
+  if (e.target_id && e.target_id !== ME) return;
+  if (e.type === 'queue' && !AVM) return;
+  toast(e.text, 4500);
+  if (NATIVE) Android.vibrate();
+  if (e.type === 'queue' && AVM) beep();
+}
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .35, .7].forEach((t) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.value = .3; o.start(a.currentTime + t); o.stop(a.currentTime + t + .22); });
+  } catch (e) {}
+}
+window.addEventListener('appresume', () => { if (TEAM && ME) { refresh().catch(() => {}); shiftOn = NATIVE ? Android.shiftOn() : shiftOn; renderHeader(); } checkUpdate(); });
+
+function openTab(t) {
+  tab = t; store.set('tab', t);
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('act', b.dataset.t === t));
+  ['harita', 'paket', 'sira', 'ekip'].forEach((x) => $('#pg-' + x).classList.toggle('hide', x !== t));
+  $('#main').scrollTop = 0;
+  if (t === 'harita') setTimeout(initMap, 30);
+  renderAll();
+}
+window.openTab = openTab;
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => openTab(b.dataset.t));
+window.onBack = () => { if (!$('#modal').classList.contains('hide')) { closeModal(); return true; } if ($('.full')) { $('.full').remove(); return true; } if (tab !== 'harita' && TEAM && ME) { openTab('harita'); return true; } return false; };
+
+function renderAll() {
+  if (!TEAM || !ME) return;
+  renderHeader();
+  if (tab === 'harita') renderMap();
+  if (tab === 'paket') renderPaket();
+  if (tab === 'sira') renderSira();
+  if (tab === 'ekip') renderEkip();
+  const myCnt = S.packages.filter((p) => p.carrier_id === ME && p.state !== 'teslim').length;
+  $('#bPaket').textContent = myCnt; $('#bPaket').classList.toggle('hide', !myCnt);
+  const qn = S.queue.filter((q) => q.state === 'bekliyor').length;
+  $('#bSira').textContent = qn; $('#bSira').classList.toggle('hide', !qn);
+}
+function renderHeader() {
+  const c = C(ME); if (!c) return;
+  $('#meDot').textContent = ini(c.name); $('#meDot').style.background = c.color;
+  $('#meName').textContent = c.name;
+  $('#meSub').textContent = (AVM ? '🏬 AVM telefonu · ' : '') + status(c).txt;
+  const b = $('#shiftBtn'); b.classList.toggle('on', shiftOn); b.textContent = shiftOn ? '🟢 Mesaide' : 'Mesai kapalı';
+}
+$('#whoBtn').onclick = () => {
+  openModal(`<div class="hd"><h2>Telefonu kim kullanıyor?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+    <p class="mut small">Birinin telefonunu alıp çıktıysan kendini seç; konum ve paketler sana yazılır.</p>
+    ${S.couriers.map((c) => `<button class="big" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;text-align:left;${c.id === ME ? 'outline:2px solid var(--acc)' : ''}" onclick="pickMe(${c.id})"><span class="dot" style="background:${esc(c.color)}">${esc(ini(c.name))}</span><span class="grow">${esc(c.name)}</span>${c.id === ME ? '✓' : ''}</button>`).join('')}
+    <button class="big ghost" onclick="courierForm()">＋ Yeni kurye oluştur</button>`);
+};
+
+// ---------- mesai / konum ----------
+let webWatch = null;
+function startShift() {
+  const c = C(ME); if (!c) return;
+  if (NATIVE) { Android.startShift(JSON.stringify({ server: SERVER, team: TEAM, courier: ME, name: c.name, avm: AVM })); return; }
+  if (!navigator.geolocation) return toast('Bu cihazda konum yok');
+  if (webWatch) navigator.geolocation.clearWatch(webWatch);
+  let last = 0;
+  webWatch = navigator.geolocation.watchPosition((p) => {
+    if (Date.now() - last < 8000) return; last = Date.now();
+    api('POST', '/api/loc', { courier: ME, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, speed: (p.coords.speed || 0) * 3.6, device: 'web' }).catch(() => {});
+  }, (e) => toast('Konum alınamadı: ' + e.message), { enableHighAccuracy: true });
+  onShift(true);
+}
+function stopShift() {
+  if (NATIVE) Android.stopShift();
+  else { if (webWatch) navigator.geolocation.clearWatch(webWatch); webWatch = null; if (ME) api('POST', '/api/loc', { courier: ME, active: false }).catch(() => {}); onShift(false); }
+}
+window.onShift = (on) => { shiftOn = on; renderHeader(); toast(on ? 'Mesai açıldı, konumun ekipte görünüyor' : 'Mesai kapandı'); setTimeout(() => refresh().catch(() => {}), 1500); };
+$('#shiftBtn').onclick = () => { shiftOn ? stopShift() : startShift(); };
+
+// ---------- harita ----------
+let map = null, markers = {}, fitted = false;
+function initMap() {
+  if (map) { map.invalidateSize(); return; }
+  if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView([36.786, 31.443], 13);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+  renderMap();
+}
+function renderMap() {
+  const list = $('#mapList');
+  const cs = S.couriers.slice().sort((a, b) => (b.active - a.active) || ((b.loc_at || 0) - (a.loc_at || 0)));
+  list.innerHTML = `<div class="row" style="margin-bottom:4px"><b class="grow">${esc(S.team && S.team.name || '')}</b><button class="sm ghost" onclick="fitAll()">Herkesi göster</button></div>` +
+    cs.map((c) => { const st = status(c); return `<div class="cour" onclick="focusC(${c.id})"><span class="dot" style="background:${esc(c.color)};${st.live ? '' : 'opacity:.5'}">${esc(ini(c.name))}</span>
+      <div class="grow"><b>${esc(c.name)}</b>${c.id === ME ? ' <span class="mut small">(sen)</span>' : ''}<div class="small ${st.other ? '' : 'mut'}" style="${st.other ? 'color:var(--warn);font-weight:700' : ''}">${esc(st.txt)}</div></div>
+      <div class="small mut" style="text-align:right">${c.loc_at ? ago(c.loc_at) : ''}${st.live && c.speed > 3 ? '<br>' + Math.round(c.speed) + ' km/s' : ''}</div></div>`; }).join('');
+  if (!map) return;
+  const seen = {};
+  for (const c of S.couriers) {
+    if (c.lat == null) continue;
+    seen[c.id] = 1;
+    const st = status(c);
+    const html = `<div class="mk ${st.live ? '' : 'off'}" style="background:${esc(c.color)};width:34px;height:34px">${esc(ini(c.name))}</div>`;
+    const icon = L.divIcon({ html, className: '', iconSize: [34, 34], iconAnchor: [17, 17] });
+    const pop = `<b>${esc(c.name)}</b><br>${esc(st.txt)}<br><span style="color:#666">${ago(c.loc_at)}</span>${c.phone ? `<br><a href="#" onclick="callC(${c.id});return false">📞 Ara</a>` : ''}`;
+    if (markers[c.id]) { markers[c.id].setLatLng([c.lat, c.lng]).setIcon(icon); markers[c.id].getPopup().setContent(pop); }
+    else markers[c.id] = L.marker([c.lat, c.lng], { icon }).addTo(map).bindPopup(pop);
+  }
+  for (const id in markers) if (!seen[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+  if (!fitted && Object.keys(markers).length) { fitted = true; fitAll(); }
+}
+window.fitAll = () => { const ll = Object.values(markers).map((m) => m.getLatLng()); if (!map || !ll.length) return; if (ll.length === 1) map.setView(ll[0], 15); else map.fitBounds(L.latLngBounds(ll).pad(0.2)); };
+window.focusC = (id) => { const m = markers[id]; if (!m) return toast(first(id) + ' henüz konum paylaşmadı'); map.setView(m.getLatLng(), 16); m.openPopup(); };
+
+// ---------- paketler ----------
+function renderPaket() {
+  const el = $('#pg-paket');
+  let ps = S.packages;
+  if (pFilter === 'aktif') ps = ps.filter((p) => p.state !== 'teslim');
+  if (pFilter === 'tasidigim') ps = ps.filter((p) => p.carrier_id === ME && p.state !== 'teslim');
+  if (pFilter === 'benim') ps = ps.filter((p) => p.owner_id === ME);
+  if (pFilter === 'teslim') ps = ps.filter((p) => p.state === 'teslim');
+  const f = (k, t) => `<button class="chip ${pFilter === k ? 'act' : ''}" onclick="setPF('${k}')">${t}</button>`;
+  el.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="p grow big" onclick="shotNew()">📸 Ekran görüntüsünden paket</button><button class="big" style="width:auto" onclick="pkgForm()">✍️</button></div>
+    <div class="chips">${f('aktif', 'Yoldakiler')}${f('tasidigim', 'Benim taşıdıklarım')}${f('benim', 'Benim paketlerim')}${f('teslim', 'Teslim edilenler')}</div>
+    ${ps.length ? ps.map(pkgCard).join('') : '<div class="empty">Burada paket yok.<br><span class="small">Sipariş ekranının ekran görüntüsünü alıp “📸” ile ekle — ad ve adresi ben okurum.</span></div>'}
+    <p class="mut small" style="text-align:center">Teslim edilen paketler ve fotoğraflar 12 saat sonra kendiliğinden silinir.</p>`;
+}
+window.setPF = (k) => { pFilter = k; renderPaket(); };
+function pkgCard(p) {
+  const car = C(p.carrier_id), own = C(p.owner_id);
+  const color = car ? car.color : '#555';
+  let head;
+  if (own && car && own.id !== car.id) head = `${esc(iyelik(own.name))} paketi → <span style="color:${esc(car.color)}">${esc(car.name)}</span> götürüyor`;
+  else if (car) head = `<span style="color:${esc(car.color)}">${esc(car.name)}</span> götürüyor`;
+  else head = 'Götüren seçilmedi';
+  const st = { alindi: 'Alındı', yolda: 'Yolda', teslim: 'Teslim edildi ✓' }[p.state];
+  const nav = p.address ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.address + ', Manavgat')}&travelmode=driving` : '';
+  const img = p.photo ? `<img class="th" src="${SERVER}/api/photo/${esc(p.photo)}?t=${esc(TEAM)}" onclick="fullImg(this.src)" loading="lazy">` : '';
+  const mine = p.carrier_id === ME;
+  return `<div class="card pkg" style="border-left-color:${esc(color)}">
+    <div class="row"><div class="grow small">${head}</div><span class="pill ${p.state}">${st}</span></div>
+    <div class="row" style="margin-top:8px;align-items:flex-start">${img}<div class="grow">
+      <div class="title">${esc(p.customer || 'Müşteri adı yok')}</div>
+      ${p.address ? `<div class="addr">${esc(p.address)}</div>` : ''}
+      ${p.note ? `<div class="small mut">📝 ${esc(p.note)}</div>` : ''}
+      <div class="small mut">${hhmm(p.created)} · ${esc(first(p.created_by) !== '—' ? first(p.created_by) + ' ekledi' : '')}</div></div></div>
+    <div class="acts">
+      ${p.state === 'alindi' ? `<button class="sm blue" onclick="setSt(${p.id},'yolda')">🛵 Yola çıktım</button>` : ''}
+      ${p.state !== 'teslim' ? `<button class="sm ok" onclick="setSt(${p.id},'teslim')">✅ Teslim ettim</button>` : ''}
+      ${nav ? `<button class="sm" onclick="navTo(${p.id})">🧭 Yol tarifi</button>` : ''}
+      ${p.phone ? `<button class="sm" onclick="callPkg(${p.id})">📞 Müşteri</button>` : ''}
+      ${own && own.phone && own.id !== ME ? `<button class="sm" onclick="callC(${own.id})">📞 ${esc(own.name.split(' ')[0])}</button>` : ''}
+      ${p.state !== 'teslim' && !mine ? `<button class="sm" onclick="takeOver(${p.id})">🙋 Ben alayım</button>` : ''}
+      ${p.state !== 'teslim' ? `<button class="sm" onclick="handOver(${p.id})">🔁 Devret</button>` : ''}
+      <button class="sm ghost" onclick="pkgForm(${p.id})">✏️</button>
+    </div></div>`;
+}
+window.navTo = (id) => { const p = S.packages.find((x) => x.id === id); if (p) Ext('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.address + ', Manavgat') + '&travelmode=driving'); };
+window.callPkg = (id) => { const p = S.packages.find((x) => x.id === id); if (p && p.phone) Ext('tel:' + p.phone.replace(/[^\d+]/g, '')); };
+window.callC = (id) => { const c = C(id); if (c && c.phone) Ext('tel:' + c.phone.replace(/[^\d+]/g, '')); };
+window.waC = (id) => { const c = C(id); if (c && c.phone) Ext('https://wa.me/' + c.phone.replace(/\D/g, '').replace(/^0/, '90')); };
+window.shareTeam = () => Ext('https://wa.me/?text=' + encodeURIComponent(`Ekip Kurye'ye katıl 🛵\n1) Uygulamayı indir: https://github.com/eLMlfo/T-rk-e/releases/download/ekip-apk/EkipKurye.apk\n2) Ekip kodu: ${TEAM}`));
+window.Ext = (u) => { if (NATIVE) Android.open(u); else window.open(u, '_blank'); };
+window.fullImg = (src) => { const d = document.createElement('div'); d.className = 'full'; d.innerHTML = `<img src="${src}">`; d.onclick = () => d.remove(); document.body.appendChild(d); };
+window.setSt = async (id, st) => {
+  if (st === 'teslim' && !confirm('Teslim edildi olarak işaretlensin mi?')) return;
+  try { await api('PUT', '/api/packages/' + id, { state: st, by: ME }); toast(st === 'teslim' ? 'Teslim edildi ✅' : 'Yoldasın 🛵'); refresh(); } catch (e) { toast(e.message); }
+};
+window.takeOver = async (id) => { try { await api('PUT', '/api/packages/' + id, { carrier: ME, by: ME }); toast('Paket artık sende'); refresh(); } catch (e) { toast(e.message); } };
+window.handOver = (id) => {
+  openModal(`<div class="hd"><h2>Kime devrediyorsun?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>` +
+    S.couriers.map((c) => `<button class="big" style="margin-bottom:8px;display:flex;gap:10px;align-items:center" onclick="doHand(${id},${c.id})"><span class="dot" style="background:${esc(c.color)}">${esc(ini(c.name))}</span><span class="grow" style="text-align:left">${esc(c.name)}</span><span class="small mut">${esc(status(c).txt)}</span></button>`).join(''));
+};
+window.doHand = async (id, cid) => { closeModal(); try { await api('PUT', '/api/packages/' + id, { carrier: cid, by: ME }); toast(first(cid) + ' paketi devraldı'); refresh(); } catch (e) { toast(e.message); } };
+
+// --- ekran görüntüsü + yazı okuma ---
+let shot = null; // {image, text}
+window.shotNew = () => {
+  if (NATIVE) { Android.pickShot(); return; }
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+  i.onchange = () => { const f = i.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => shrink(r.result, (img) => onShot({ image: img, text: '' })); r.readAsDataURL(f); };
+  i.click();
+};
+function shrink(src, cb) { const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', .62)); }; im.src = src; }
+window.onShotStart = () => toast('Ekran görüntüsü okunuyor…', 1500);
+window.onShot = (r) => {
+  if (r.cancel) return;
+  if (r.error) toast(r.error);
+  if (!TEAM || !ME) return toast('Önce ekibe gir ve kendini seç');
+  shot = { image: r.image || null, text: r.text || '' };
+  pkgForm(null, parseOrder(shot.text));
+};
+function parseOrder(text) {
+  const lines = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const out = { customer: '', address: '', phone: '', note: '', lines };
+  const phoneRe = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
+  const adrRe = /\b(mah|mahalle|mahallesi|mh\.?|sok|sk\.?|sokak|sokağı|cad|cd\.?|cadde|caddesi|bulvar|blv|bulvarı|no\s*[:.]?\s*\d|apt|apartman|site|sitesi|kat|daire|d:\s*\d|blok)\b/i;
+  const nameLabel = /(müşteri|alıcı|ad\s*soyad|isim|teslim\s*alacak)\s*[:\-]?\s*(.*)$/i;
+  const adrLabel = /^(adres|teslimat adresi)\s*[:\-]?\s*(.*)$/i;
+  const noteLabel = /^(not|sipariş notu|açıklama|adres tarifi)\s*[:\-]?\s*(.*)$/i;
+  const adr = [];
+  lines.forEach((l, i) => {
+    const ph = l.match(phoneRe); if (ph && !out.phone) out.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?90/, '').replace(/^(?!0)/, '0');
+    let m;
+    if (!out.customer && (m = l.match(nameLabel))) out.customer = (m[2] || lines[i + 1] || '').trim();
+    if ((m = l.match(adrLabel))) { if (m[2]) adr.push(m[2]); else if (lines[i + 1]) adr.push(lines[i + 1]); return; }
+    if ((m = l.match(noteLabel)) && !out.note) { out.note = (m[2] || lines[i + 1] || '').trim(); return; }
+    if (adrRe.test(l) && !phoneRe.test(l) && l.length > 6) adr.push(l);
+  });
+  out.address = [...new Set(adr)].join(' ').replace(/\s+/g, ' ').slice(0, 300);
+  if (!out.customer) { // büyük harfle başlayan 2-3 kelimelik, rakamsız satır
+    const c = lines.find((l) => /^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][\wçğıöşüÇĞİÖŞÜ.]*){1,2}$/.test(l) && !adrRe.test(l) && !/(sipariş|toplam|ödeme|kurye|restoran|teslim|adres|tutar|menü|nakit|kredi|kartı|fiyuu|tıkla|gelsin|burger|pizza|döner)/i.test(l));
+    if (c) out.customer = c;
+  }
+  return out;
+}
+
+let focusField = null;
+function pkgForm(id, pre) {
+  const p = id ? S.packages.find((x) => x.id === id) : null;
+  pre = pre || {};
+  const v = (k) => esc(p ? (p[k] || '') : (pre[k] || ''));
+  const sel = (name, cur, none) => `<select id="${name}">${none ? `<option value="">${none}</option>` : ''}${S.couriers.map((c) => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}${c.id === ME ? ' (ben)' : ''}</option>`).join('')}</select>`;
+  const img = p ? (p.photo ? `${SERVER}/api/photo/${p.photo}?t=${TEAM}` : '') : (shot && shot.image) || '';
+  const lines = !p && pre.lines && pre.lines.length ? `<label>Okunan yazılar — dokun, seçili kutuya eklensin</label><div class="ocr">${pre.lines.map((l) => `<span onclick="addLine(this)">${esc(l)}</span>`).join('')}</div>` : '';
+  openModal(`<div class="hd"><h2>${p ? 'Paketi düzenle' : 'Yeni paket'}</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+    ${img ? `<img src="${esc(img)}" style="width:100%;max-height:200px;object-fit:contain;border-radius:12px;background:#000" onclick="fullImg(this.src)">` : ''}
+    <div class="row"><div class="grow"><label>Paket kimin?</label>${sel('fOwner', p ? p.owner_id : ME)}</div>
+    <div class="grow"><label>Kim götürüyor?</label>${sel('fCarrier', p ? p.carrier_id : ME)}</div></div>
+    <label>Müşteri adı</label><input id="fCustomer" value="${v('customer')}" placeholder="Ad Soyad">
+    <label>Adres</label><textarea id="fAddress" placeholder="Mahalle, sokak, no, daire">${v('address')}</textarea>
+    <label>Müşteri telefonu</label><input id="fPhone" value="${v('phone')}" inputmode="tel" placeholder="05xx…">
+    <label>Not</label><input id="fNote" value="${v('note')}" placeholder="Zil bozuk, kapıda ödeme…">
+    ${lines}
+    <button class="big p" style="margin-top:14px" onclick="savePkg(${id || 0})">${p ? 'Kaydet' : 'Paketi ekle'}</button>
+    ${p ? `<button class="big ghost" style="margin-top:8px;color:#ff8d7a" onclick="delPkg(${p.id})">Paketi sil</button>` : ''}`);
+  focusField = $('#fCustomer');
+  ['#fCustomer', '#fAddress', '#fPhone', '#fNote'].forEach((s) => $(s).addEventListener('focus', (e) => focusField = e.target));
+}
+window.pkgForm = pkgForm;
+window.addLine = (el) => { if (!focusField) focusField = $('#fAddress'); const t = el.textContent; focusField.value = focusField.value ? focusField.value + ' ' + t : t; el.style.opacity = .4; };
+window.savePkg = async (id) => {
+  const b = { owner: +$('#fOwner').value || null, carrier: +$('#fCarrier').value || null, customer: $('#fCustomer').value, address: $('#fAddress').value, phone: $('#fPhone').value, note: $('#fNote').value, by: ME };
+  try {
+    if (id) await api('PUT', '/api/packages/' + id, b);
+    else { if (shot && shot.image) b.photo = shot.image; await api('POST', '/api/packages', b); shot = null; }
+    closeModal(); toast(id ? 'Kaydedildi' : 'Paket eklendi 📦'); pFilter = 'aktif'; openTab('paket'); refresh();
+  } catch (e) { toast(e.message); }
+};
+window.delPkg = async (id) => { if (!confirm('Paket silinsin mi?')) return; try { await api('DELETE', '/api/packages/' + id); closeModal(); refresh(); } catch (e) { toast(e.message); } };
+
+// ---------- AVM sırası ----------
+function renderSira() {
+  const el = $('#pg-sira');
+  const open = S.queue.filter((q) => q.state === 'bekliyor');
+  const done = S.queue.filter((q) => q.state !== 'bekliyor').slice(-8).reverse();
+  const mine = open.find((q) => q.courier_id === ME);
+  el.innerHTML = `
+    ${mine ? `<div class="card" style="border-left-color:var(--warn)"><b>🔔 İsteğin gönderildi</b><div class="mut small">${hhmm(mine.created)} · AVM'deki telefonda alarm çalıyor. Sıraya alınınca bildirim gelecek.</div>
+      <div class="acts"><button class="sm ghost" onclick="cancelQ(${mine.id})">İsteği iptal et</button></div></div>`
+      : `<button class="p big qbig" onclick="askQ()">🔔 Beni AVM'de sıraya al</button>
+         <p class="mut small" style="text-align:center">Arama yok — AVM'deki telefon öter, oradaki seni sıraya alır.</p>`}
+    <h3>Bekleyenler (${open.length})</h3>
+    ${open.length ? open.map((q, i) => { const c = C(q.courier_id) || {}; return `<div class="card ${AVM ? 'alarm' : ''}" style="border-left-color:${esc(c.color || '#555')}"><div class="row"><span class="dot" style="background:${esc(c.color || '#555')}">${i + 1}</span>
+      <div class="grow"><b>${esc(c.name || '?')}</b><div class="small mut">${hhmm(q.created)} · ${ago(q.created)}</div></div>
+      <button class="ok" onclick="doneQ(${q.id})">Sıraya aldım ✅</button></div></div>`; }).join('') : '<div class="empty">Bekleyen istek yok</div>'}
+    ${done.length ? `<h3>Son alınanlar</h3>` + done.map((q) => `<div class="cour"><span class="dot" style="background:${esc((C(q.courier_id) || {}).color || '#555')}">✓</span><div class="grow">${esc(cname(q.courier_id))} <span class="mut small">· ${esc(first(q.done_by))} aldı · ${hhmm(q.done_at)}</span></div></div>`).join('') : ''}
+    <div class="card" style="margin-top:18px;border-left-color:${AVM ? 'var(--ok)' : 'var(--line)'}">
+      <div class="row"><div class="grow"><b>🏬 Bu telefon AVM'de</b><div class="small mut">Açıksa sıra istekleri bu telefonda alarm gibi çalar. AVM'de duran telefonda aç ve mesaiyi açık tut.</div></div>
+      <button class="${AVM ? 'ok' : ''}" onclick="toggleAvm()">${AVM ? 'Açık' : 'Kapalı'}</button></div></div>`;
+}
+window.askQ = async () => { try { await api('POST', '/api/queue', { courier: ME }); toast('İstek gönderildi 🔔'); refresh(); } catch (e) { toast(e.message); } };
+window.doneQ = async (id) => { try { await api('PUT', '/api/queue/' + id, { by: ME }); toast('Sıraya alındı ✅'); refresh(); } catch (e) { toast(e.message); } };
+window.cancelQ = async (id) => { try { await api('DELETE', '/api/queue/' + id); refresh(); } catch (e) { toast(e.message); } };
+window.toggleAvm = () => {
+  AVM = !AVM; store.set('avm', AVM);
+  if (AVM && !shiftOn) { toast('AVM modu açık — alarm için mesaiyi de açıyorum'); startShift(); }
+  else if (shiftOn) startShift(); // servise yeni ayarı bildir
+  renderSira(); renderHeader();
+};
+
+// ---------- ekip ----------
+function renderEkip() {
+  const el = $('#pg-ekip');
+  el.innerHTML = `<h2>${esc(S.team && S.team.name || 'Ekip')}</h2>
+    <div class="card"><div class="mut small">Ekip kodu — arkadaşların bununla katılır</div><div class="code">${esc(TEAM)}</div>
+      <button class="big ok" style="margin-top:10px" onclick="shareTeam()">WhatsApp'tan gönder</button></div>
+    <div class="row"><h3 class="grow">Kuryeler (${S.couriers.length})</h3><button class="sm p" onclick="courierForm()">＋ Yeni kurye</button></div>
+    ${S.couriers.map((c) => { const st = status(c); 
+      return `<div class="card" style="border-left-color:${esc(c.color)}"><div class="row"><span class="dot" style="background:${esc(c.color)}">${esc(ini(c.name))}</span>
+      <div class="grow"><b>${esc(c.name)}</b>${c.id === ME ? ' <span class="mut small">(sen)</span>' : ''}<div class="small mut">${esc(c.phone || 'numara yok')} · ${esc(st.txt)}</div></div></div>
+      <div class="acts">${c.phone ? `<button class="sm" onclick="callC(${c.id})">📞 Ara</button><button class="sm" onclick="waC(${c.id})">💬 WhatsApp</button>` : ''}
+      <button class="sm" onclick="focusFromList(${c.id})">🗺️ Haritada</button><button class="sm ghost" onclick="courierForm(${c.id})">✏️ Düzenle</button></div></div>`; }).join('')}
+    <h3>Ayarlar</h3>
+    <div class="card"><div class="row"><div class="grow">Sürüm <b id="verTxt">${NATIVE ? esc(Android.versionName()) : 'web'}</b><div class="small mut" id="updState"></div></div><button class="sm blue" onclick="checkUpdate(true)">Güncellemeleri denetle</button></div></div>
+    <div class="card"><div class="row"><div class="grow">Ekip adı</div><button class="sm" onclick="renameTeam()">Değiştir</button></div></div>
+    <button class="big ghost" style="color:#ff8d7a" onclick="leaveTeam()">Bu telefonda ekipten çık</button>`;
+}
+window.focusFromList = (id) => { openTab('harita'); setTimeout(() => focusC(id), 250); };
+window.renameTeam = async () => { const n = prompt('Yeni ekip adı', S.team.name); if (!n) return; try { await api('PUT', '/api/team', { name: n }); refresh(); } catch (e) { toast(e.message); } };
+function courierForm(id) {
+  const c = id ? C(id) : null;
+  let color = c ? c.color : COLORS[S.couriers.length % COLORS.length];
+  openModal(`<div class="hd"><h2>${c ? 'Kuryeyi düzenle' : 'Yeni kurye'}</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+    <label>Ad Soyad</label><input id="cName" value="${esc(c ? c.name : '')}" placeholder="ör. Tolga Yılmaz">
+    <label>Telefon</label><input id="cPhone" value="${esc(c ? c.phone : '')}" inputmode="tel" placeholder="05xx xxx xx xx">
+    <label>Renk</label><div class="colors">${COLORS.map((x) => `<b style="background:${x}" class="${x === color ? 'act' : ''}" onclick="pickColor(this,'${x}')"></b>`).join('')}</div>
+    <button class="big p" style="margin-top:16px" onclick="saveCourier(${id || 0})">${c ? 'Kaydet' : 'Kuryeyi ekle'}</button>
+    ${c ? `<button class="big ghost" style="margin-top:8px;color:#ff8d7a" onclick="delCourier(${c.id})">Kuryeyi sil</button>` : ''}`);
+  window._color = color;
+}
+window.courierForm = courierForm;
+window.pickColor = (el, x) => { document.querySelectorAll('.colors b').forEach((b) => b.classList.remove('act')); el.classList.add('act'); window._color = x; };
+window.saveCourier = async (id) => {
+  const b = { name: $('#cName').value.trim(), phone: $('#cPhone').value.trim(), color: window._color };
+  if (!b.name) return toast('İsim yaz');
+  try {
+    if (id) await api('PUT', '/api/couriers/' + id, b);
+    else { const r = await api('POST', '/api/couriers', b); if (!ME) { ME = r.id; store.set('me', ME); } }
+    closeModal(); await refresh(true); toast('Kaydedildi'); if (C(ME)) enterApp(); else showSetup('who');
+  } catch (e) { toast(e.message); }
+};
+window.delCourier = async (id) => {
+  if (!confirm(cname(id) + ' silinsin mi?')) return;
+  try { await api('DELETE', '/api/couriers/' + id); closeModal(); if (id === ME) { ME = 0; store.del('me'); stopShift(); } await refresh(true); boot(); } catch (e) { toast(e.message); }
+};
+
+// ---------- modal ----------
+function openModal(html) { $('#sheet').innerHTML = html; $('#modal').classList.remove('hide'); }
+function closeModal() { $('#modal').classList.add('hide'); $('#sheet').innerHTML = ''; }
+window.closeModal = closeModal;
+$('#modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+
+// ---------- güncelleme ----------
+let upd = null;
+async function checkUpdate(manual) {
+  if (!NATIVE) { if (manual) toast('Güncelleme sadece telefondaki uygulamada'); return; }
+  const st = $('#updState');
+  try {
+    if (st) st.textContent = 'Denetleniyor…';
+    const r = await fetch(GH_RELEASE, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const d = await r.json();
+    const m = (d.body || '').match(/vc=(\d+)/);
+    const vc = m ? +m[1] : 0;
+    const asset = (d.assets || []).find((a) => /\.apk$/i.test(a.name));
+    const mine = Android.versionCode();
+    if (asset && vc > mine) {
+      upd = { url: asset.browser_download_url, vc, name: '1.' + vc };
+      $('#updTxt').textContent = `Yeni sürüm 1.${vc} hazır (sende 1.${mine})`;
+      $('#upd').classList.remove('hide');
+      if (st) st.textContent = 'Yeni sürüm var: 1.' + vc;
+    } else {
+      $('#upd').classList.add('hide');
+      if (st) st.textContent = 'En son sürümü kullanıyorsun ✓';
+      if (manual) toast('En son sürümdesin ✓');
+    }
+  } catch (e) { if (st) st.textContent = 'Denetlenemedi: ' + e.message; if (manual) toast('Denetlenemedi: ' + e.message); }
+}
+window.checkUpdate = checkUpdate;
+$('#updBtn').onclick = () => {
+  if (!upd) return;
+  $('#updBtn').disabled = true; $('#updTxt').innerHTML = 'İndiriliyor… <div class="prog"><div id="updBar"></div></div>';
+  Android.installUpdate(upd.url);
+};
+window.onUpdateProgress = (pct) => {
+  if (pct < 0) { $('#updBtn').disabled = false; $('#updTxt').textContent = 'Yeni sürüm 1.' + (upd ? upd.vc : '') + ' hazır'; return; }
+  const b = $('#updBar'); if (b) b.style.width = pct + '%';
+  if (pct >= 100) { $('#updTxt').textContent = 'Kur butonuna bas 👇 (verilerin silinmez)'; $('#updBtn').disabled = false; }
+};
+
+boot();
+setTimeout(checkUpdate, 1500);
+setInterval(checkUpdate, 30 * 60e3);
+</script>
+</body>
+</html>

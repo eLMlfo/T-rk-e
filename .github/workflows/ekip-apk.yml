@@ -1,0 +1,81 @@
+# Ekip Kurye: APK derler, "ekip-apk" sürümüne EkipKurye.apk olarak koyar.
+# Uygulamadaki "Güncelle" butonu bu sürümün notundaki vc= numarasına bakar.
+name: ekip-apk
+
+permissions:
+  contents: write
+  id-token: write   # imza anahtarını özel sunucudan almak için (depoda anahtar yok)
+
+on:
+  push:
+    branches: [ekip]
+    paths: ['ekip-kurye/android/**', '.github/workflows/ekip-apk.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Harita kütüphanesini ekle (Leaflet)
+        run: |
+          D=ekip-kurye/android/app/src/main/assets/www/lib
+          mkdir -p $D/images
+          curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/leaflet.js -o $D/leaflet.js
+          curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/leaflet.css -o $D/leaflet.css
+          for i in marker-icon.png marker-icon-2x.png marker-shadow.png layers.png layers-2x.png; do
+            curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/images/$i -o $D/images/$i; done
+      - name: İmza anahtarını al (hep aynı anahtar → güncelleme eskisinin üstüne kurulur)
+        run: |
+          # Anahtar depoda değil; özel sunucuda. Sunucu sadece bu deponun "ekip" dalının derlemesine verir (GitHub OIDC).
+          SRV=https://ekip-kurye.oneopen773.workers.dev/ci/keystore
+          TOK=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ekip-kurye" | jq -r .value)
+          KS=$RUNNER_TEMP/ekip.keystore
+          CODE=$(curl -sS -o /tmp/k.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" $SRV)
+          if [ "$CODE" = "404" ]; then
+            echo "İlk derleme: yeni imza anahtarı üretiliyor"
+            P=$(openssl rand -hex 20)
+            keytool -genkeypair -keystore $KS -storetype PKCS12 -alias ekip -keyalg RSA -keysize 2048 -validity 20000 \
+              -storepass "$P" -keypass "$P" -dname "CN=Ekip Kurye, O=elmlfo, C=TR"
+            jq -n --arg k "$(base64 -w0 $KS)" --arg p "$P" '{keystore:$k, pass:$p}' > /tmp/up.json
+            curl -fsS -X PUT -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' --data @/tmp/up.json $SRV
+            rm /tmp/up.json
+          elif [ "$CODE" = "200" ]; then
+            jq -r .keystore /tmp/k.json | base64 -d > $KS
+            P=$(jq -r .pass /tmp/k.json)
+          else
+            echo "Anahtar alınamadı: HTTP $CODE"; exit 1
+          fi
+          rm -f /tmp/k.json
+          echo "::add-mask::$P"
+          echo "EKIP_KEYPASS=$P" >> $GITHUB_ENV
+          echo "EKIP_KEYSTORE=$KS" >> $GITHUB_ENV
+      - name: Derle
+        working-directory: ekip-kurye/android
+        run: |
+          gradle assembleRelease -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }} --no-daemon
+          mkdir -p ../../dist && cp app/build/outputs/apk/release/*.apk ../../dist/EkipKurye.apk
+      - name: APK'yı doğrula
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs dist/EkipKurye.apk
+          "$BT/aapt2" dump badging dist/EkipKurye.apk | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EkipKurye-apk
+          path: dist/EkipKurye.apk
+      - name: Sürüm olarak yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ekip-apk -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create ekip-apk dist/EkipKurye.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Ekip Kurye 1.${{ github.run_number }} (Android)" \
+            --notes "Kurye ekibi: canlı konum, paket kartları, AVM sıra alarmı. Sürüm 1.${{ github.run_number }} — vc=${{ github.run_number }}"

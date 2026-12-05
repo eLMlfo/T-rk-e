@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.elmlfo.ekip'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.elmlfo.ekip'
+        minSdk 26
+        targetSdk 35
+        versionCode Integer.parseInt((project.findProperty('vc') ?: '1').toString())
+        versionName((project.findProperty('vn') ?: '1.0').toString())
+    }
+    signingConfigs {
+        rel {
+            // İmza anahtarı depoda DEĞİL: derleme sırasında özel sunucudan alınır (bkz. workflow)
+            storeFile file(System.getenv('EKIP_KEYSTORE') ?: '../ekip.keystore')
+            storePassword System.getenv('EKIP_KEYPASS') ?: ''
+            keyAlias 'ekip'
+            keyPassword System.getenv('EKIP_KEYPASS') ?: ''
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.rel
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}
