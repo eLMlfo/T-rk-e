@@ -360,7 +360,12 @@ function initMap() {
   if (map) { map.invalidateSize(); return; }
   if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
   map = L.map('map', { zoomControl: false, attributionControl: true }).setView([36.786, 31.443], 13);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap © CARTO' }).addTo(map);
+  // Anahtarsız ücretsiz harita: OpenStreetMap; açılmazsa Esri'ye geçer
+  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri, © OpenStreetMap' });
+  let errs = 0;
+  osm.on('tileerror', () => { if (++errs === 4 && map.hasLayer(osm)) { map.removeLayer(osm); esri.addTo(map); } });
+  osm.addTo(map);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   renderMap();
 }
