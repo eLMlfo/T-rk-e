@@ -35,6 +35,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Yazı tanıma modelini uygulama kurulunca hemen indir -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
         <service
             android:name=".ShiftService"
             android:exported="false"
