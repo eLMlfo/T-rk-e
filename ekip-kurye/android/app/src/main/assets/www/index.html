@@ -575,7 +575,7 @@ function renderEkip() {
       <div class="acts">${c.phone ? `<button class="sm" onclick="callC(${c.id})">📞 Ara</button><button class="sm" onclick="waC(${c.id})">💬 WhatsApp</button>` : ''}
       <button class="sm" onclick="focusFromList(${c.id})">🗺️ Haritada</button><button class="sm ghost" onclick="courierForm(${c.id})">✏️ Düzenle</button></div></div>`; }).join('')}
     <h3>Ayarlar</h3>
-    <div class="card"><div class="row"><div class="grow">Sürüm <b id="verTxt">${NATIVE ? esc(Android.versionName()) : 'web'}</b><div class="small mut" id="updState"></div></div><button class="sm blue" onclick="checkUpdate(true)">Güncellemeleri denetle</button></div></div>
+    <div class="card"><div class="row"><div class="grow">Sürüm <b id="verTxt">${NATIVE ? esc(Android.versionName()) : 'web'}</b><div class="small mut" id="updState"></div></div><button class="sm blue" id="setUpdBtn" onclick="upd ? doUpdate() : checkUpdate(true)">${upd ? '⬇️ Şimdi güncelle' : 'Güncellemeleri denetle'}</button></div></div>
     <div class="card"><div class="row"><div class="grow">Ekip adı</div><button class="sm" onclick="renameTeam()">Değiştir</button></div></div>
     <button class="big ghost" style="color:#ff8d7a" onclick="leaveTeam()">Bu telefonda ekipten çık</button>`;
 }
@@ -633,6 +633,7 @@ async function checkUpdate(manual) {
       $('#updTxt').textContent = `Yeni sürüm 1.${vc} hazır (sende 1.${mine})`;
       $('#upd').classList.remove('hide');
       if (st) st.textContent = 'Yeni sürüm var: 1.' + vc;
+      const sb = $('#setUpdBtn'); if (sb) sb.textContent = '⬇️ Şimdi güncelle';
     } else {
       $('#upd').classList.add('hide');
       if (st) st.textContent = 'En son sürümü kullanıyorsun ✓';
@@ -641,14 +642,19 @@ async function checkUpdate(manual) {
   } catch (e) { if (st) st.textContent = 'Denetlenemedi: ' + e.message; if (manual) toast('Denetlenemedi: ' + e.message); }
 }
 window.checkUpdate = checkUpdate;
-$('#updBtn').onclick = () => {
+function doUpdate() {
   if (!upd) return;
+  $('#upd').classList.remove('hide');
   $('#updBtn').disabled = true; $('#updTxt').innerHTML = 'İndiriliyor… <div class="prog"><div id="updBar"></div></div>';
+  const st = $('#updState'); if (st) st.textContent = 'İndiriliyor…';
   Android.installUpdate(upd.url);
-};
+}
+window.doUpdate = doUpdate;
+$('#updBtn').onclick = doUpdate;
 window.onUpdateProgress = (pct) => {
   if (pct < 0) { $('#updBtn').disabled = false; $('#updTxt').textContent = 'Yeni sürüm 1.' + (upd ? upd.vc : '') + ' hazır'; return; }
   const b = $('#updBar'); if (b) b.style.width = pct + '%';
+  const st = $('#updState'); if (st) st.textContent = pct >= 100 ? 'İndirildi, kur ekranı açılıyor' : 'İndiriliyor… %' + pct;
   if (pct >= 100) { $('#updTxt').textContent = 'Kur butonuna bas 👇 (verilerin silinmez)'; $('#updBtn').disabled = false; }
 };
 
