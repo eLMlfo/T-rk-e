@@ -485,6 +485,7 @@ class StreamSession(
         if (swapDecoder) Backend.breadcrumb("PS5: önceki oturumda görüntü gelmedi; öbür çözücü türüyle deneniyor")
         // Bağlantı sık koptuysa 720p (yerel taraf yüksekliğe göre 720p ön ayarını seçer).
         val low = quality.lowered && height > 720
+        com.couchsubs.mobile.service.voice.GameAudio.beforeSession()
         val ptr = NativeBridge.sessionStart(c.host, c.registKey, c.morning, accountId, if (low) 1280 else width,
             if (low) 720 else height, frames,
             swapDecoder, listener, outcome)
@@ -618,6 +619,11 @@ class StreamSession(
     /** Akış sürerken bağlantı koptu: sık oluyorsa sonraki oturumlar 720p açılır. */
     private fun noteDrop() {
         if (!quality.dropped(SystemClock.elapsedRealtime())) return
+        // Sık kopuyorsa oyun sesi de alınmaz: akış hafifler, dublaj sesi dinlemeden (Hızlı gibi) sürer.
+        if (com.couchsubs.mobile.service.voice.GameAudio.active) {
+            com.couchsubs.mobile.service.voice.GameAudio.offForDrops = true
+            Backend.breadcrumb("PS5 bağlantısı sık koptu; oyun sesi alımı kapatıldı")
+        }
         val text = "PS5 bağlantısı ${QualityFallback.WINDOW_MS / 60_000} dk içinde ${QualityFallback.DROPS_TO_LOWER} kez koptu; " +
             "görüntü 720p'ye düşürülüyor (daha az bant genişliği)"
         Log.w(TAG, text)

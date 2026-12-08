@@ -172,4 +172,12 @@ class DubbingTest {
         assertEquals(2000, got.size)
         for (i in samples.indices) assertEquals(samples[i], ((got[2 * i].toInt() and 0xff) or (got[2 * i + 1].toInt() shl 8)).toShort())
     }
+
+    @Test fun capitalWordsAreSpokenNotSpelled() {
+        assertEquals("hey, bu kız bizi FBI'ya satacak".let { TurkishSpeech.speakableCaps("HEY, bu KIZ bizi FBI'ya satacak") },
+            "hey, bu kız bizi efbiay'ya satacak")
+        assertEquals("tamam, gidiyoruz.", TurkishSpeech.speakableCaps("TAMAM, gidiyoruz."))
+        assertEquals("Ne oldu?", TurkishSpeech.speakableCaps("Ne oldu?"))
+        assertTrue(TurkishSpeech.prepare("Jason, BURAYA GEL!", null).contains("buraya gel"))
+    }
 }

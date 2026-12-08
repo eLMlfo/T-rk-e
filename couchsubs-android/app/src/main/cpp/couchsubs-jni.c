@@ -438,6 +438,8 @@ typedef struct {
 } cs_audio_ring;
 
 static cs_audio_ring cs_audio = { .mutex = PTHREAD_MUTEX_INITIALIZER };
+/* Oyun sesi alınsın mı (yalnız dublajın "Akıllı" modunda; bağlantı sık koparsa kapatılır). */
+static volatile int cs_audio_wanted = 0;
 
 static uint64_t cs_now_ms(void)
 {
@@ -530,6 +532,12 @@ JNIEXPORT jbyteArray JNICALL JNI_FCN(audioSnapshot)(JNIEnv *env, jclass cls, jlo
 }
 
 /* Kotlin'deki ses zamanlarıyla aynı saat (CLOCK_MONOTONIC, ms). */
+JNIEXPORT void JNICALL JNI_FCN(setAudioEnabled)(JNIEnv *env, jclass cls, jboolean enabled)
+{
+	(void)env; (void)cls;
+	cs_audio_wanted = enabled ? 1 : 0;
+}
+
 JNIEXPORT jlong JNICALL JNI_FCN(audioNowMs)(JNIEnv *env, jclass cls)
 {
 	(void)env; (void)cls;
@@ -670,7 +678,7 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	info.enable_dualsense = false;
 	/* Ses açık: dublajda karakterin sesi ve repliğin tonu oyundaki asıl sesten kopyalanır (ayrı bir akış, TV'deki ses
 	 * etkilenmez). Ses paketleri yalnız arabelleğe alınır, telefonda çalınmaz. */
-	info.audio_video_disabled = CHIAKI_NONE_DISABLED;
+	info.audio_video_disabled = cs_audio_wanted ? CHIAKI_NONE_DISABLED : CHIAKI_AUDIO_DISABLED;
 	info.auto_regist = false;
 	info.holepunch_session = NULL;
 	info.rudp_sock = NULL;
@@ -691,7 +699,8 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	chiaki_session_set_video_sample_cb(&session->session, couchsubs_video_decoder_video_sample, &session->decoder);
 	cs_audio_reset();
 	ChiakiAudioSink audio_sink = { .user = session, .header_cb = cs_audio_header, .frame_cb = cs_audio_frame };
-	chiaki_session_set_audio_sink(&session->session, &audio_sink);
+	if(cs_audio_wanted)
+		chiaki_session_set_audio_sink(&session->session, &audio_sink);
 	ChiakiCtrlDisplaySink display_sink = { .user = session, .cantdisplay_cb = cs_session_cant_display };
 	chiaki_session_ctrl_set_display_sink(&session->session, &display_sink);
 	err = chiaki_session_start(&session->session);

@@ -321,6 +321,9 @@ class TranslationService : Service() {
                 Log.e(TAG, "packs reload", error)
             }
         }
+        // Oyun sesi yalnız dublaj onu kullanacaksa istenir (aksi hâlde PS5 akışı gereksiz yere ağırlaşmasın).
+        com.couchsubs.mobile.service.voice.GameAudio.wanted =
+            settings.voiceSubtitles && settings.voiceEngine == 3 && settings.voiceClone >= 1
         // Ses motoru açılamazsa çeviri yine çalışır (sesli okuma yalnız ek).
         voice = runCatching {
             SubtitleVoice(this, object : SubtitleVoice.Settings {

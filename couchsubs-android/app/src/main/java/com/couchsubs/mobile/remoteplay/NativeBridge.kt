@@ -71,6 +71,8 @@ object NativeBridge {
     @JvmStatic external fun sessionFrames(ptr: Long): Long
     /** Oyun sesinin [fromMs, toMs] arasındaki Opus paketleri (bkz. GameAudio); yoksa null. */
     @JvmStatic external fun audioSnapshot(fromMs: Long, toMs: Long): ByteArray?
+    /** Sonraki oturumda oyun sesi alınsın mı (yalnız dublaj için). */
+    @JvmStatic external fun setAudioEnabled(enabled: Boolean)
     /** Ses paketlerinin zaman damgalarıyla aynı saat (ms). */
     @JvmStatic external fun audioNowMs(): Long
 }

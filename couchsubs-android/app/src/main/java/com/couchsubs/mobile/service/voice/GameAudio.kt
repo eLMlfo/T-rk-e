@@ -21,6 +21,20 @@ object GameAudio {
 
     fun nowMs(): Long = runCatching { NativeBridge.audioNowMs() }.getOrDefault(0L)
 
+    /** Dublaj oyun sesini istiyor mu (Akıllı/Birebir mod, telefon içi motor). */
+    @Volatile var wanted = false
+    /** Bağlantı sık koptu: oyun sesi bu çalışma boyunca alınmaz (PS5 akışı hafifler). */
+    @Volatile var offForDrops = false
+    /** Açık oturum oyun sesini alıyor mu. */
+    @Volatile var active = false
+        private set
+
+    /** Oturum açılmadan hemen önce çağrılır. */
+    fun beforeSession() {
+        active = wanted && !offForDrops
+        runCatching { NativeBridge.setAudioEnabled(active) }
+    }
+
     /**
      * [pcm]: ayrılmış konuşma (müzik bastırılmış; ölçümler için). [prompt]: sesin örneği olarak verilecek doğal hâli
      * (iki kanalın ortalaması): ayırmanın yan etkisi olan cızırtı/metalik ses örneğe girerse motor onu da kopyalar.

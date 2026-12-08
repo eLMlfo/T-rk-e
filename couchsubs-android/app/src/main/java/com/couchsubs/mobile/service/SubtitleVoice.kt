@@ -229,7 +229,8 @@ class SubtitleVoice(context: Context, private val settings: Settings) {
      * "Birebir duygu" modunda repliğin kendi kaydı sesin örneği olur. "Hızlı" modda hiç beklenmez.
      */
     private fun startLocal(line: Line) {
-        val mode = settings.clone
+        // Oyun sesi alınmıyorsa (kapalı ya da bağlantı için kapatıldı) dinleme beklemesi yapılmaz.
+        val mode = if (com.couchsubs.mobile.service.voice.GameAudio.active) settings.clone else 0
         val textEmotion = TurkishSpeech.guess(line.source)
         val question = line.source.trimEnd().endsWith("?")
         if (mode == 0 || line.startMs <= 0) {

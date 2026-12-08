@@ -76,8 +76,29 @@ object TurkishSpeech {
         // Tamamen büyük harfli (bağıran) cümle küçük harfe: model büyük harfi harf harf okumasın.
         val letters = text.filter { it.isLetter() }
         if (letters.length >= 4 && letters.count { it.isUpperCase() } > letters.length * 0.7) text = text.lowercase(TR)
+        text = speakableCaps(text)
         text = lowercaseSentenceStarts(text)
         return if (emotion != null) "[${emotion.tag}] $text" else text
+    }
+
+    /** Bilinen kısaltmalar Türkçe okunuşuyla; geri kalan büyük harfli kelimeler küçük harfe. */
+    private val ACRONYMS = mapOf(
+        "FBI" to "efbiay", "CIA" to "siayey", "GTA" to "ce te a", "ATM" to "a te me", "TV" to "televizyon",
+        "DJ" to "dicey", "OK" to "tamam", "ABD" to "a be de", "USA" to "a be de", "DEA" to "di i ey", "SUV" to "cip",
+        "GPS" to "ce pe se", "VIP" to "vip", "DNA" to "de en a", "NYPD" to "en vay pi di", "AI" to "yapay zekâ",
+    )
+
+    /**
+     * Büyük harfli kelime ("TAMAM", "LUCIA'NIN", "HEY") modelce harf harf okunur. Cümlenin çoğu büyük değilse bile
+     * böyle kelimeler küçük harfe çevrilir; bilinen kısaltmalar okunuşuyla yazılır.
+     */
+    fun speakableCaps(text: String): String = Regex("[\\p{L}]+(?:'[\\p{L}]+)?").replace(text) { m ->
+        val word = m.value
+        val letters = word.filter { it.isLetter() }
+        if (letters.length < 2 || letters.any { it.isLowerCase() }) return@replace word
+        val base = word.substringBefore('\'')
+        ACRONYMS[base]?.let { spoken -> return@replace spoken + word.substring(base.length).lowercase(TR) }
+        word.lowercase(TR)
     }
 
     fun lowercaseSentenceStarts(text: String): String {
