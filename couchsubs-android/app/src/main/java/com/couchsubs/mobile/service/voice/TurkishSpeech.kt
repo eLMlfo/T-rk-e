@@ -94,9 +94,9 @@ object TurkishSpeech {
      */
     fun speakableCaps(text: String): String = Regex("[\\p{L}]+(?:'[\\p{L}]+)?").replace(text) { m ->
         val word = m.value
-        val letters = word.filter { it.isLetter() }
-        if (letters.length < 2 || letters.any { it.isLowerCase() }) return@replace word
         val base = word.substringBefore('\'')
+        // Ek kısmı ("FBI'ya") küçük olabilir; büyük harf denetimi kelimenin gövdesine bakar.
+        if (base.length < 2 || base.any { it.isLowerCase() }) return@replace word
         ACRONYMS[base]?.let { spoken -> return@replace spoken + word.substring(base.length).lowercase(TR) }
         word.lowercase(TR)
     }
