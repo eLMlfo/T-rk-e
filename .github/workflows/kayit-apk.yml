@@ -1,0 +1,51 @@
+# Kayıt (arka planda FHD kayıt): APK derler ve "kayit-apk" sürümüne Kayit.apk olarak koyar.
+name: kayit-apk
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [kayit]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Derle
+        working-directory: kayit-android
+        run: |
+          for i in 1 2 3; do
+            gradle assembleRelease -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }} --no-daemon && break
+            echo "Maven yoğun, $((i*30)) sn sonra tekrar"; sleep $((i*30))
+          done
+          mkdir -p ../dist && cp app/build/outputs/apk/release/*.apk ../dist/Kayit.apk
+      - name: APK'yı doğrula
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs dist/Kayit.apk
+          "$BT/aapt2" dump badging dist/Kayit.apk | grep -E "package|uses-permission|application-label:" | head -30
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kayit-apk
+          path: dist/Kayit.apk
+      - name: Sürüm olarak yayınla (telefondan indirmek için)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete kayit-apk -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create kayit-apk dist/Kayit.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Kayıt — Arka Planda FHD Kayıt (Android)" \
+            --notes "Kayıt 1: arka planda (ekran kapalı/başka uygulama açıkken) 1080p kayıt, döngüsel kayıt + depolama koruması, bildirimden durdurma, cep modu, klip listesi (oynat/paylaş/kaydet/kilitle/sil), kalite+kamera+mikrofon seçimi.
+          versionCode: ${{ github.run_number }}
+          versionName: 1.${{ github.run_number }}"
