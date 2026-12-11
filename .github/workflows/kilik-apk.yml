@@ -54,7 +54,7 @@ jobs:
           def small(p, m=496):
               im = Image.open(p).convert("RGB"); im.thumbnail((m, m)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
               return base64.b64encode(b.getvalue()).decode()
-          a = call({"mode": "fast", "prompt": "yakın plan vesikalık gibi düz kameraya bakan genç adam portresi", "look": "around 28 years old man, black short hair, light stubble", "device": "ci-test"}, "t_face.jpg")
+          a = call({"mode": "fast", "prompt": "beni bir kafede kahve içerken çek", "look": "around 28 years old man, black short hair, light stubble", "device": "ci-test"}, "t_face.jpg")
           b = call({"mode": "fast", "prompt": "beni stadyumda futbolcu yap", "look": "around 40 years old man, gray long hair, full beard", "device": "ci-test"}, "t_target.jpg")
           if a: call({"mode": "ref", "prompt": "beni ayın üstünde astronot yap", "face": small(a), "device": "ci-test"}, "t_ref.jpg")
           if a and b:
