@@ -46,6 +46,7 @@ public class MainActivity extends Activity implements Events.Sink {
     private WebView web;
     private String pendingInstallUrl;
     private volatile boolean downloading;
+    private boolean pendingStart;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -293,7 +294,9 @@ public class MainActivity extends Activity implements Events.Sink {
         boolean cam = perm(Manifest.permission.CAMERA);
         emit("perms", statusJson());
         if (code == REQ_PERM_START && cam) {
-            RecorderService.start(this);
+            // Servisi onResume'da başlat: izin penceresi kapanınca uygulama tam öne gelince
+            // başlatmak katı pil/arka plan kurallı telefonlarda daha güvenli.
+            pendingStart = true;
         } else if (code == REQ_PERM_START && !cam) {
             emit("toast", JSONObject.quote("Kayıt için kamera izni gerekiyor"));
         }
@@ -430,6 +433,13 @@ public class MainActivity extends Activity implements Events.Sink {
         super.onResume();
         Events.set(this);
         web.evaluateJavascript("window.dispatchEvent(new Event('appresume'))", null);
+        if (pendingStart && perm(Manifest.permission.CAMERA)) {
+            pendingStart = false;
+            web.postDelayed(() -> {
+                RecorderService.start(this);
+                emit("toast", JSONObject.quote("Kayıt başlatılıyor…"));
+            }, 350);
+        }
         if (pendingInstallUrl != null && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) {
             startInstall(pendingInstallUrl);
         }

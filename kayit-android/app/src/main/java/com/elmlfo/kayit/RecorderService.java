@@ -107,7 +107,7 @@ public class RecorderService extends LifecycleService {
                 setupAndStart();
             }
         } catch (Throwable t) {
-            fail("Başlatılamadı: " + t.getMessage());
+            fail("onStartCommand", t);
         }
         // START_NOT_STICKY: çökerse sistem yeniden başlatıp döngüye sokmaz.
         return START_NOT_STICKY;
@@ -142,7 +142,7 @@ public class RecorderService extends LifecycleService {
                 provider = future.get();
                 bindAndRecord();
             } catch (Throwable t) {
-                fail("Kamera açılamadı: " + t.getMessage());
+                fail("Kamera açılamadı", t);
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -164,13 +164,14 @@ public class RecorderService extends LifecycleService {
             startSegment();
             Events.emit("rec", state());
         } catch (Throwable t) {
-            fail("Kamera bağlanamadı: " + t.getMessage());
+            fail("Kamera bağlanamadı", t);
         }
     }
 
     @SuppressLint("MissingPermission")
     private void startSegment() {
         if (stopping || videoCapture == null) return;
+        try {
         Store.enforceLoop(this);
         currentFile = Store.newClipFile(this);
         FileOutputOptions opts = new FileOutputOptions.Builder(currentFile).build();
@@ -180,6 +181,10 @@ public class RecorderService extends LifecycleService {
             try { pending = pending.withAudioEnabled(); } catch (Exception ignored) {}
         }
         activeRecording = pending.start(ContextCompat.getMainExecutor(this), event -> onRecordEvent(event));
+        } catch (Throwable t) {
+            fail("startSegment", t);
+            return;
+        }
 
         int segMin = Prefs.segMin(this);
         cancelRollover();
@@ -247,6 +252,25 @@ public class RecorderService extends LifecycleService {
         Events.emit("rec", state());
         stopForeground(true);
         stopSelf();
+    }
+
+    private void logThrow(String where, Throwable t) {
+        String txt;
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            txt = "KAYIT SERVİS HATASI · " + where + "\n"
+                    + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n\n" + sw;
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(App.crashFile(this))) {
+                o.write(txt.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            Events.emit("crash", org.json.JSONObject.quote(txt));
+        } catch (Throwable ignored) {}
+    }
+
+    private void fail(String where, Throwable t) {
+        logThrow(where, t);
+        fail(where + ": " + t.getMessage());
     }
 
     private void fail(String msg) {
