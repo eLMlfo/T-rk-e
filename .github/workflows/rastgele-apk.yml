@@ -21,10 +21,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
+      - name: Harita kütüphanesini (Leaflet) ekle
+        run: |
+          cd /tmp && npm pack leaflet@1.9.4 --silent && tar xzf leaflet-1.9.4.tgz
+          mkdir -p $GITHUB_WORKSPACE/rastgele-android/app/src/main/assets/www/leaflet
+          cp -r package/dist/leaflet.js package/dist/leaflet.css package/dist/images $GITHUB_WORKSPACE/rastgele-android/app/src/main/assets/www/leaflet/
+          ls -la $GITHUB_WORKSPACE/rastgele-android/app/src/main/assets/www/leaflet
       - name: Derle
         working-directory: rastgele-android
         run: |
-          gradle assembleRelease -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }} --no-daemon
+          gradle assembleRelease -Pvc=${{ github.run_number }} -Pvn=2.${{ github.run_number }} --no-daemon
           mkdir -p ../dist && cp app/build/outputs/apk/release/*.apk ../dist/Rastgele.apk
       - name: APK'yı doğrula
         run: |
@@ -42,4 +48,6 @@ jobs:
           gh release delete rastgele-apk -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create rastgele-apk dist/Rastgele.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Rastgele — Balık Saati (Android)" \
-            --notes "Manavgat kıyısı için balık tahmini: canlı rüzgar ve dalga, GPS ile yakındaki meralar, av defteri. Sürüm 1.${{ github.run_number }}."
+            --notes "Rastgele 2: uydu haritası, derinlik ve dip yapısı, canlı rüzgar akışı, su altı balık animasyonu, anlık kurşun ağırlığı.
+          versionCode: ${{ github.run_number }}
+          versionName: 2.${{ github.run_number }}"

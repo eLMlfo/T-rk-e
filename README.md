@@ -1,6 +1,6 @@
-# Rastgele — Balık Saati (Android)
+# Rastgele 2 — Balık Saati (Android)
 
-Manavgat ve Antalya kıyısı için kıyıdan balıkçılık tahmini: ay/güneş (solunar) saatleri, canlı rüzgar ve dalga
+Harita merkezli kıyı balıkçılığı uygulaması: uydu haritası, EMODnet derinlik ve dip yapısı (kaya/kum/posidonya), canlı rüzgar akışı, su altı balık animasyonu, anlık kurşun/sahte ağırlığı, OpenStreetMap'ten mera keşfi, uygulama içi güncelleme. Ayrıca: ay/güneş (solunar) saatleri, canlı rüzgar ve dalga
 (Open-Meteo), rüzgarın meraya vuruş yönü, GPS ile yakındaki meralar, yasal boylar ve av defteri.
 
 - Uygulama: `rastgele-android/app/src/main/assets/www/index.html` (tek sayfa), `MainActivity.java` onu WebView'da açar.

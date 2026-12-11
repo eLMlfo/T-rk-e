@@ -2,326 +2,208 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rastgele — Balık Saati</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Rastgele</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/*
-VOICE: kıyıdaki usta balıkçının defteri — kısa, net, yerel.
-IDEA: iskele panosu + gelgit çizelgesi; günün av eğrisi bir dalga gibi akar.
-PICTURE: 24 saatlik av eğrisi, solunar bantlar, güneş/ay işaretleri, "şimdi" çizgisi.
-COLOUR and TYPE: derin Akdeniz petrolü, köpük beyazı, şamandıra turuncusu; Barlow Condensed + Barlow.
-LAYOUT: tam genişlik deniz bandı üstte, altında içerik, telefonda alt sekme çubuğu.
-*/
-:root{color-scheme:light dark;
---bg:light-dark(#eef4f3,#071419);--ink:light-dark(#0c2a31,#e3efee);--mut:light-dark(#4f6a70,#8fa9ad);
---card:light-dark(#ffffff,#0e2127);--line:light-dark(#d5e2e1,#1d353c);
---sea:light-dark(#0f4c5c,#0a3340);--sea2:light-dark(#17677a,#0f4757);--foam:#eaf6f4;
---acc:#ff5a36;--acc2:light-dark(#d8401f,#ff7a5c);--sand:light-dark(#e9dcc0,#3a3426);--ok:light-dark(#1b8a5a,#4cc38a);--bad:light-dark(#c62f1c,#ff7a63)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
-h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
-h2{font-size:30px;text-wrap:balance}h3{font-size:21px}
-.band{padding:clamp(18px,4vw,48px) max(5vw,16px)}
-.wrap{max-width:1100px;margin:0 auto}
-.hero{background:var(--sea);color:var(--foam);padding-bottom:10px}
-.scene{position:relative;overflow:hidden;min-height:clamp(340px,40vw,440px)}
-.scene>svg{position:absolute;inset:0;width:100%;height:100%}
-.scene-in{position:relative;z-index:1;padding:clamp(16px,3vw,36px) max(5vw,16px) 84px;text-shadow:0 1px 12px #00141c99}
-.wxline{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:600;font-size:15px;margin-top:2px}
-.wxline span{white-space:nowrap}
-.wave1{animation:drift 9s linear infinite}.wave2{animation:drift 13s linear infinite reverse}.wave3{animation:drift 6s linear infinite}
-.streak{animation:streak var(--sp,4s) linear infinite}
-@keyframes drift{to{transform:translateX(var(--per,-200px))}}
-@keyframes streak{from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
-@media(prefers-reduced-motion:reduce){.wave1,.wave2,.wave3,.streak{animation:none}}
-.fish{width:30px;height:20px;flex:none;vertical-align:middle}
-.wxg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.wxg div{background:var(--bg);border-radius:12px;padding:10px}
-.wxg b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1.1}
-.wxg small{color:var(--mut)}
-@media(max-width:420px){.wxg{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.hero .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.brand{font-size:34px;letter-spacing:.01em}.brand span{color:var(--acc)}
-.hero small{color:#a9d3d2}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
-.chip{flex:none;border:1px solid #ffffff40;background:transparent;color:inherit;border-radius:99px;padding:0 16px;min-height:40px;font:600 15px Barlow,sans-serif;cursor:pointer}
-.chip[aria-pressed=true]{background:var(--foam);color:var(--sea);border-color:var(--foam)}
-.light .chip{border-color:var(--line)}.light .chip[aria-pressed=true]{background:var(--sea);color:var(--foam);border-color:var(--sea)}
-.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:end;margin-top:14px}
-.big{font-size:clamp(76px,18vw,120px);color:#fff}
-.big sup{font-size:.28em;color:#a9d3d2;margin-left:4px}
-.verdict{font-size:20px;font-weight:600;padding-bottom:16px}
-.verdict b{color:var(--acc)}
-.fig{position:relative;height:262px;margin:6px -4px 0}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
-.day{background:#ffffff12;border:1px solid transparent;border-radius:12px;color:inherit;padding:8px 2px 6px;text-align:center;cursor:pointer;font:500 13px Barlow,sans-serif;min-height:44px}
-.day[aria-pressed=true]{border-color:var(--acc);background:#ffffff22}
-.day .num{font-size:22px;display:block;color:#fff}
-.day svg{width:18px;height:18px;display:block;margin:2px auto 0}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.card+.card{margin-top:16px}
-.lead{color:var(--mut);margin:6px 0 14px}
-.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:16px}
-.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;white-space:nowrap;text-align:right}
-.win{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.win:first-child{border-top:0}
-.tag{display:inline-block;font:600 12px Barlow,sans-serif;padding:2px 8px;border-radius:99px;background:var(--sand);color:var(--ink);white-space:nowrap}
-.tag.hot{background:var(--acc);color:#fff}.tag.ban{background:var(--bad);color:#fff}.tag.ok{background:var(--ok);color:#fff}
-.rows{display:grid;gap:12px}
-.row .lab{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
-.row .lab b{font-size:17px}
-.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:5px 0 4px}
-.bar i{display:block;height:100%;border-radius:99px;background:var(--sea2)}
-.bar i.hi{background:var(--acc)}
-.row p{margin:0;color:var(--mut);font-size:14px}
-.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
-.hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.hs button{flex:none}
-.seg button,.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;padding:0 14px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:var(--foam)}
+:root{--sea:#0f4c5c;--deep:#071d25;--glass:rgba(7,26,33,.78);--glass2:rgba(12,40,50,.92);--line:rgba(255,255,255,.12);--ink:#eaf6f4;--mut:#9fbfc2;--acc:#ff5a36;--gold:#ffc861;--ok:#4cc38a;--bad:#ff6b57;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+h1,h2,h3,.num{font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+button{font:inherit;color:inherit}
+#map{position:fixed;inset:0;background:#0a2a33}
+.leaflet-container{background:#0a2a33;font:inherit}
+.leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:#cfe!important;font-size:9px!important;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leaflet-control-attribution a{color:#cfe!important}
+.leaflet-bottom{bottom:calc(var(--sheetH,150px) + 4px)!important}
+#windCv{position:absolute;inset:0;pointer-events:none;z-index:450}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+/* üst bar */
+#top{position:fixed;z-index:900;top:calc(var(--st) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{padding:8px 12px;display:flex;flex-direction:column;gap:0}
+#brand h1{font-size:22px}#brand h1 span{color:var(--acc)}
+#brand small{color:var(--mut);font-size:12px}
+#windHud{display:flex;gap:10px;align-items:center;padding:6px 12px 6px 6px;margin-left:auto}
+#windHud svg{width:58px;height:58px;flex:none}
+#windHud .wt{display:flex;flex-direction:column;line-height:1.15}
+#windHud .wt b{font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed",sans-serif;font-size:21px;white-space:nowrap}
+#windHud .wt small{color:var(--mut);font-size:12px;white-space:nowrap}
+#tools{position:fixed;z-index:900;right:10px;top:calc(var(--st) + 92px);display:flex;flex-direction:row;gap:8px}
+.fab{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer}
+.fab svg{width:24px;height:24px}
+.fab.on{background:var(--acc);border-color:var(--acc)}
+#banner{position:fixed;z-index:1200;left:10px;right:10px;top:calc(var(--st) + 146px);padding:12px 14px;display:flex;gap:10px;align-items:center}
+#banner[hidden]{display:none}
+#banner .grow{flex:1}
+/* katmanlar paneli */
+.panel{position:fixed;z-index:1000;right:10px;top:calc(var(--st) + 150px);width:min(320px,calc(100vw - 20px));padding:12px;max-height:70vh;overflow:auto}
+.panel[hidden]{display:none}
+.panel h3{font-size:18px;margin:2px 0 8px}
+.tg{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}
+.tg:first-of-type{border-top:0}
+.tg .sw{width:40px;height:24px;border-radius:99px;background:#ffffff26;position:relative;flex:none;transition:.2s}
+.tg .sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.tg.on .sw{background:var(--acc)}.tg.on .sw::after{left:19px}
+.tg div{flex:1}.tg small{display:block;color:var(--mut);font-size:12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.btn{min-height:42px;border-radius:12px;border:1px solid var(--line);background:#ffffff14;padding:0 14px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.btn.ghost{background:transparent}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.alert{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--bad) 14%,var(--card));border:1px solid var(--bad);margin-bottom:16px;font-weight:500}
-.note{font-size:14px;color:var(--mut)}
-a{color:var(--sea2)}.hero a{color:#bfe9e6}
-label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
-input,select,textarea{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Barlow,sans-serif;padding:8px 12px}
-textarea{min-height:90px;resize:vertical}
-.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media(max-width:480px){.f3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.sp{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-.sp .card{margin:0}
-.sp h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin:10px 0 4px}
-.months i{height:22px;border-radius:3px;background:var(--sea2)}
-.months i.now{outline:2px solid var(--acc);outline-offset:1px}
-.ml{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));font-size:11px;color:var(--mut);text-align:center}
-.log{display:grid;gap:10px}
-.entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
-.entry .meta{color:var(--mut);font-size:14px}
-.hist{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:90px;margin-top:8px}
-.hist i{background:var(--sea2);border-radius:3px 3px 0 0;min-height:2px}
-.hl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:11px;color:var(--mut)}
-.chat{display:grid;gap:10px;margin-bottom:12px}
-.msg{padding:10px 14px;border-radius:14px;max-width:92%;white-space:pre-wrap}
-.msg.u{background:var(--sea);color:var(--foam);justify-self:end}
-.msg.a{background:var(--card);border:1px solid var(--line)}
-.drop{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center}
-.drop img{max-width:100%;max-height:260px;border-radius:12px;margin-top:10px}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:12px;color:var(--mut);text-decoration:none;font:600 14px Barlow,sans-serif;gap:2px}
-nav.tabs a svg{width:22px;height:22px}
-nav.tabs a[aria-current=page]{color:var(--acc2);background:color-mix(in srgb,var(--acc) 10%,transparent)}
-section[hidden]{display:none}
-.scroll{overflow-x:auto}
-.legal{width:100%;border-collapse:collapse;font-size:15px}
-.legal td,.legal th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
-.legal td.n{text-align:right;white-space:nowrap}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
-@media(prefers-reduced-motion:no-preference){.now-line{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
+.btn.sm{min-height:36px;padding:0 10px;font-size:14px}
+/* zaman çubuğu */
+#timebar{position:fixed;z-index:850;left:10px;right:10px;bottom:calc(var(--sheetH,150px) + 26px);padding:8px 12px;display:flex;gap:10px;align-items:center}
+#timebar label{font-weight:700;white-space:nowrap;min-width:92px;font-size:14px}
+#timebar input{flex:1;accent-color:var(--acc);height:30px}
+/* alt sayfa */
+#sheet{position:fixed;z-index:880;left:0;right:0;bottom:0;max-height:min(58vh,calc(100% - var(--st) - 250px));background:var(--glass2);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);border-radius:22px 22px 0 0;display:flex;flex-direction:column;transition:max-height .3s ease;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+#sheet.mini{max-height:150px}
+#grab{padding:8px 0 4px;display:grid;place-items:center;cursor:pointer;flex:none;border:0;background:none;width:100%}
+#grab i{width:44px;height:5px;border-radius:99px;background:#ffffff40}
+#sheetBody{overflow:auto;padding:0 16px calc(16px + var(--sb));overscroll-behavior:contain}
+.sh{display:flex;gap:12px;align-items:center}
+.sh .sc{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;flex:none;font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed",sans-serif;font-weight:700;font-size:32px;color:#fff}
+.sh h2{font-size:24px}
+.sh .meta{color:var(--mut);font-size:13px}
+.why{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#ffffff10;font-size:14px}
+.why.bad{background:rgba(255,90,60,.18);border:1px solid var(--bad)}
+.card{background:#ffffff0d;border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:12px}
+.card h3{font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h3 small{font-family:Barlow,system-ui,sans-serif;font-weight:500;color:var(--mut);font-size:12px}
+#aqua{width:100%;height:200px;display:block;border-radius:12px;margin-top:8px;background:#0b3c4d}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;border-radius:99px;padding:3px 10px 3px 4px;background:#ffffff12;font-size:13px;font-weight:600}
+.chip svg{width:26px;height:16px}
+.wt3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.wt3>div{background:#00000030;border-radius:12px;padding:10px 8px;text-align:center}
+.wt3 b{display:block;font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed",sans-serif;font-size:30px;line-height:1;color:var(--gold)}
+.wt3 small{display:block;color:var(--mut);font-size:12px}
+.wt3 em{display:block;font-style:normal;font-size:12.5px;margin-top:4px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;font-size:14px;margin-top:6px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;text-align:right}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+details.acc{border:1px solid var(--line);border-radius:14px;margin-top:10px;background:#ffffff08}
+details.acc>summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;min-height:48px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:.2s;margin-right:4px}
+details.acc[open]>summary::after{transform:rotate(-135deg)}
+details.acc>div{padding:0 14px 14px}
+.bars{display:flex;gap:2px;align-items:flex-end;height:80px;margin-top:8px}
+.bars i{flex:1;border-radius:3px 3px 0 0;background:#3aa0a8}
+.bars i.hi{background:var(--acc)}
+.bl{display:flex;justify-content:space-between;color:var(--mut);font-size:11px}
+.list .it{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.list .it:first-child{border-top:0}
+.list .it .sc{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed",sans-serif;font-size:22px;font-weight:700;flex:none}
+.list .it b{display:block}.list .it small{color:var(--mut)}
+.note{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#ffffff1f;white-space:nowrap}
+.tag.bad{background:var(--bad);color:#fff}.tag.ok{background:var(--ok);color:#06251a}
+/* menü */
+#menu{position:fixed;inset:0;z-index:1100;background:rgba(4,16,21,.96);overflow:auto;padding:calc(var(--st) + 14px) 16px calc(var(--sb) + 30px)}
+#menu[hidden]{display:none}
+#menu header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#menu h2{font-size:28px}
+label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+input.f,select.f{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#ffffff12;color:var(--ink);font:16px Barlow;padding:8px 10px}
+select.f option{color:#000}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+/* harita işaretleri */
+.pin{position:relative;width:40px;height:40px;transform:translate(-50%,-50%);left:50%;top:50%}
+.pin .b{position:absolute;inset:4px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.pin .b b{transform:rotate(45deg);font-family:"Barlow Condensed","sans-serif-condensed","Roboto Condensed",sans-serif;font-size:17px;color:#fff}
+.pin.sel .b{border-width:3px;inset:0;box-shadow:0 0 0 4px rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.6)}
+.pin.hot::before{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--acc);animation:ping 1.8s ease-out infinite}
+.pin.disc .b{inset:9px;border-style:dashed;border-width:2px;border-radius:50%;transform:none}
+.pin.disc .b b{transform:none;font-size:13px}
+.pin.mine .b{border-color:var(--gold)}
+.pin .lb{position:absolute;top:42px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;display:none}
+.showlb .pin .lb{display:block}
+.pin.sel .lb{display:block}
+@keyframes ping{from{transform:scale(.7);opacity:1}to{transform:scale(1.5);opacity:0}}
+.me{width:18px;height:18px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,140,255,.25)}
+.leaflet-popup-content-wrapper{background:var(--glass2);color:var(--ink);border-radius:14px;border:1px solid var(--line)}
+.leaflet-popup-tip{background:var(--glass2)}
+.leaflet-popup-content{margin:12px 14px;font:14px/1.4 Barlow,system-ui,sans-serif}
+.leaflet-container a.leaflet-popup-close-button{color:#fff}
+#toast{position:fixed;z-index:1300;left:50%;transform:translateX(-50%);top:calc(var(--st) + 150px);padding:10px 16px;font-weight:600;max-width:90vw}
+#toast[hidden]{display:none}
+#dlg{position:fixed;inset:0;z-index:1250;background:rgba(0,0,0,.55);display:grid;place-items:end center;padding:16px}
+#dlg[hidden]{display:none}
+#dlg>div{width:min(460px,100%);padding:16px;margin-bottom:var(--sb)}
+@media(prefers-reduced-motion:reduce){.pin.hot::before{animation:none}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="map"></div>
 
-<header class="hero">
-  <div class="scene" id="scene"><svg id="sky" aria-hidden="true"></svg>
-   <div class="wrap scene-in">
-    <div class="top">
-      <h1 class="brand">Rast<span>gele</span></h1>
-      <small id="dateLbl"></small>
-    </div>
-    <div class="chips" id="spotChips" role="group" aria-label="Mera seç"></div>
-    <div class="score">
-      <div class="big num" id="bigScore">–<sup>/100</sup></div>
-      <div class="verdict" id="verdict">Hesaplanıyor…</div>
-    </div>
-    <div class="wxline" id="wxLine"></div>
-   </div>
-  </div>
-  <div class="wrap band" style="padding-top:6px">
-    <div class="fig" id="curveFig"><svg id="curve" role="img" aria-label="Günün av eğrisi"></svg></div>
-    <div class="days" id="days"></div>
-  </div>
-</header>
+<div id="top">
+  <div id="brand" class="glass"><h1>Rast<span>gele</span></h1><small id="when">—</small></div>
+  <div id="windHud" class="glass" aria-live="polite"><svg viewBox="-30 -30 60 60" id="compass" aria-hidden="true"></svg><div class="wt"><b id="wTxt">—</b><small id="wSub">rüzgar yükleniyor</small><small id="wWave"></small></div></div>
+</div>
+<div id="tools">
+  <button class="fab" id="bLayers" aria-label="Katmanlar"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg></button>
+  <button class="fab" id="bLocate" aria-label="Konumum"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="fab" id="bMenu" aria-label="Daha fazla"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+<div id="banner" class="glass" hidden><div class="grow"><b id="bnT">Yeni sürüm hazır</b><div class="note" id="bnS"></div></div><button class="btn pri sm" id="bnGo">Güncelle</button><button class="btn sm" id="bnX" aria-label="Kapat">✕</button></div>
 
-<main>
-<!-- BUGÜN -->
-<section id="v-bugun" class="band"><div class="wrap">
-  <div id="safety"></div>
-  <a class="card" id="nearTeaser" href="#yakin" style="display:flex;justify-content:space-between;gap:12px;align-items:center;text-decoration:none;color:inherit;margin-bottom:16px"></a>
-  <div class="grid2">
-    <div>
-      <div class="card">
-        <h3>Bu saatte hangi balık?</h3>
-        <p class="lead" id="rankLead">Seçili saat ve merada türlerin aktivite puanı.</p>
-        <div class="rows" id="rank"></div>
-      </div>
-    </div>
-    <div>
-      <div class="card" id="weekCard"><h3>Bu haftanın en iyi çıkışları</h3><div id="week" style="margin-top:8px"></div></div>
-      <div class="card">
-        <h3>Günün saatleri</h3>
-        <div id="windows" style="margin-top:8px"></div>
-        <dl class="kv" id="astro" style="margin-top:12px"></dl>
-      </div>
-      <div class="card">
-        <h3>Deniz ve hava</h3>
-        <div id="wxCard" style="margin-top:8px"></div>
-        <details id="manualBox" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">Elle düzelt (gözünle gördüğün farklıysa)</summary>
-          <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="manualOn" style="width:22px;min-height:22px"> Otomatik yerine benim girdiğimi kullan</label>
-          <div id="conds"></div>
-          <p class="note"><a id="windyLink" href="https://www.windy.com/" target="_blank" rel="noopener">Windy'de rüzgar ve dalgaya bak</a></p>
-        </details>
-      </div>
-    </div>
-  </div>
-</div></section>
+<div id="layers" class="panel glass" hidden>
+  <h3>Harita</h3>
+  <div class="seg" id="baseSeg"><button data-b="sat" aria-pressed="true">Uydu</button><button data-b="osm" aria-pressed="false">Sokak</button></div>
+  <h3 style="margin-top:14px">Katmanlar</h3>
+  <div id="tgl"></div>
+  <p class="note" style="margin-top:8px">Haritada denize dokun: o noktanın derinliği ve dip yapısı çıkar. Uzun bas: buraya mera ekle.</p>
+</div>
 
-<!-- YAKINIMDA -->
-<section id="v-yakin" class="band" hidden><div class="wrap">
-  <h2>Yakınındaki en iyi meralar</h2>
-  <p class="lead" id="nearLead">Konumuna, saate, aya ve rüzgarın meraya hangi yönden vurduğuna göre sıralanır.</p>
-  <div class="card" id="locCard">
-    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
-      <div><span class="note">Konumun</span><div class="num" style="font-size:26px" id="locName">—</div></div>
-      <button class="btn pri" type="button" id="gpsBtn">Konumumu bul</button>
-    </div>
-    <p class="note" id="gpsMsg"></p>
-    <div class="seg hs" id="towns" role="group" aria-label="İlçe seç"></div>
-    <form id="locForm" style="display:flex;gap:8px"><input id="locIn" placeholder="Google Haritalar linki ya da 36.78, 31.44" aria-label="Konum yapıştır"><button class="btn" type="submit">Ayarla</button></form>
-  </div>
-  <div class="grid2" style="margin-top:16px">
-    <div class="card radar">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Mera radarı</h3><div class="seg" id="radius" style="margin:0"></div></div>
-      <div class="fig" id="radarFig" style="height:360px"><svg id="radar" role="img" aria-label="Etrafındaki meralar ve puanları"></svg></div>
-      <p class="note">Ortada sen varsın; daireler meranın şu anki puanı. Dokununca seçilir.</p>
-    </div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 id="nearTitle">Şimdi gitmeye değer</h3></div>
-      <div class="seg hs" id="typeF" style="margin-top:8px"></div>
-      <div class="log" id="nearList"></div>
-      <button class="btn ghost" type="button" id="moreBtn" style="margin-top:8px">Hepsini göster</button>
-    </div>
-  </div>
-  <h3 style="margin-top:28px">Kendi meraların</h3>
-  <p class="lead">Üstteki çipler bunlar. Bilinen meraların konumları yaklaşık; “Yol tarifi” Google Haritalar'da adla arar.</p>
-  <div class="grid2">
-    <div class="card"><div class="log" id="spotList"></div></div>
-    <form class="card" id="spotForm">
-      <h3 id="spotFormTitle">Yeni mera ekle</h3>
-      <label for="sName">Ad</label><input id="sName" required maxlength="40" placeholder="Örn. Kumköy mendireği">
-      <label for="sType">Tip</label>
-      <select id="sType"><option value="kayalik">Kayalık</option><option value="kumsal">Kumsal</option><option value="liman">Liman / mendirek</option><option value="nehir">Nehir ağzı</option></select>
-      <label for="sFace">Deniz hangi yönde? (kıyıda denize bakınca)</label>
-      <select id="sFace"><option value="180">Güney</option><option value="225" selected>Güneybatı</option><option value="135">Güneydoğu</option><option value="270">Batı</option><option value="90">Doğu</option><option value="0">Kuzey</option><option value="45">Kuzeydoğu</option><option value="315">Kuzeybatı</option></select>
-      <div class="f2"><div><label for="sLat">Enlem</label><input id="sLat" inputmode="decimal" value="36.74"></div><div><label for="sLng">Boylam</label><input id="sLng" inputmode="decimal" value="31.50"></div></div>
-      <p class="note">Google Haritalar'da noktaya basılı tut, çıkan iki sayıyı kopyala.</p>
-      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" type="submit">Kaydet</button><button class="btn ghost" type="button" id="sCancel" hidden>Vazgeç</button></div>
-    </form>
-  </div>
-</div></section>
+<div id="timebar" class="glass"><label id="tLbl" for="tRange">Şimdi</label><input type="range" id="tRange" min="0" max="288" value="0" step="1" aria-label="Zaman"><button class="btn sm" id="tNow">Şimdi</button></div>
 
-<!-- TÜRLER -->
-<section id="v-turler" class="band" hidden><div class="wrap">
-  <h2>Manavgat kıyısının balıkları</h2>
-  <p class="lead">Ay şeridi türün sezonda ne kadar aktif olduğunu gösterir (koyu = iyi dönem, turuncu çerçeve = bu ay). Yasal boylar 6/2 Amatör Tebliği'nden (2024/21, 2028'e kadar geçerli).</p>
-  <div class="alert"><b>Balon balığı (Lagocephalus sceleratus)</b> Antalya kıyısında çok yaygın ve <b>ölümcül zehirli</b> — pişirmek zehri yok etmez. Yakalarsan yeme, kimseye verme; dişleri misinayı keser, dikkatli çıkar.</div>
-  <div class="sp" id="species"></div>
-  <div class="card" style="margin-top:16px">
-    <h3>Kurallar — kısa</h3>
-    <ul>
-      <li>Kg ile sınırlı türlerde, türler karışık da olsa <b>toplam 5 kg</b> götürebilirsin. Tek balık 5 kg'ı geçerse o tek balık yasal sayılır.</li>
-      <li>En büyük balığı ayırınca kalanlar <b>4 kg'ı geçmemeli</b>.</li>
-      <li><b>Orfoz</b> ve köpekbalıklarının çoğu, vatoz/keler türleri, yılan balığı, deniz kaplumbağaları: avlamak tamamen yasak.</li>
-      <li>Avlanma amaçlı ışık kullanmak yasak. Yemlik balık en fazla 12 cm.</li>
-    </ul>
-    <p class="note">Kaynak: Antalya İl Tarım ve Orman Müdürlüğü yasal limitler posteri (2024–2028). Değişiklikler için Resmî Gazete'yi kontrol et.</p>
-  </div>
-</div></section>
+<section id="sheet" class="mini" aria-label="Mera bilgisi">
+  <button id="grab" aria-label="Paneli büyüt / küçült"><i></i></button>
+  <div id="sheetBody"></div>
+</section>
 
-<!-- DEFTER -->
-<section id="v-defter" class="band" hidden><div class="wrap">
-  <h2>Av defteri</h2>
-  <p class="lead" id="logLead">Her avı kaydet; uygulama o anki ay, saat ve puanı otomatik ekler. Zamanla senin meran için gerçekten neyin işe yaradığı ortaya çıkar.</p>
-  <div class="grid2">
-    <form class="card" id="catchForm">
-      <h3>Av ekle</h3>
-      <div class="f2">
-        <div><label for="cSp">Tür</label><select id="cSp"></select></div>
-        <div><label for="cSpot">Mera</label><select id="cSpot"></select></div>
-      </div>
-      <div class="f3">
-        <div><label for="cLen">Boy (cm)</label><input id="cLen" inputmode="decimal" placeholder="28"></div>
-        <div><label for="cKg">Ağırlık (kg)</label><input id="cKg" inputmode="decimal" placeholder="0,4"></div>
-        <div><label for="cMeth">Yöntem</label><select id="cMeth"><option>Spin</option><option>Dip</option><option>Şamandıra</option><option>Çapari</option></select></div>
-      </div>
-      <div class="f2">
-        <div><label for="cBait">Yem / sahte</label><input id="cBait" maxlength="60" placeholder="Silikon 10 cm beyaz"></div>
-        <div><label for="cTime">Tarih ve saat</label><input id="cTime" type="datetime-local"></div>
-      </div>
-      <label for="cNote">Not</label><input id="cNote" maxlength="120" placeholder="Köpüklü su, akıntı soldan">
-      <div id="legalMsg" class="note" style="margin-top:8px"></div>
-      <button class="btn pri" type="submit" style="margin-top:12px">Deftere yaz</button>
-      <p class="note" id="syncNote"></p>
-    </form>
-    <div>
-      <div class="card" id="todayKg"></div>
-      <div class="card">
-        <h3>Sende ne çalışıyor?</h3>
-        <div id="stats"><p class="note">İlk avını ekleyince istatistikler burada çıkar.</p></div>
-        <button class="btn" id="analyzeBtn" type="button" style="margin-top:12px">Defterimi Claude yorumlasın</button>
-        <div id="analyzeOut" class="note" style="white-space:pre-wrap;margin-top:10px"></div>
-      </div>
-    </div>
-  </div>
-  <div class="card" style="margin-top:16px"><h3>Kayıtlar</h3><div class="log" id="logList"></div><div style="margin-top:10px"><button class="btn ghost" id="copyLog" type="button">Defteri kopyala</button> <span class="note" id="copyMsg"></span></div></div>
-</div></section>
+<div id="menu" hidden>
+  <header><h2>Daha fazla</h2><button class="btn" id="menuX">Kapat</button></header>
+  <p class="note">Başlığa dokununca açılır.</p>
+  <details class="acc" data-k="week"><summary>Haftanın en iyi çıkışları</summary><div id="mWeek"></div></details>
+  <details class="acc" data-k="log"><summary>Av defteri</summary><div id="mLog"></div></details>
+  <details class="acc" data-k="species"><summary>Türler ve yasal boylar</summary><div id="mSpecies"></div></details>
+  <details class="acc" data-k="astro"><summary>Ay, güneş ve av periyotları</summary><div id="mAstro"></div></details>
+  <details class="acc" data-k="spots"><summary>Kaydettiğim meralar</summary><div id="mSpots"></div></details>
+  <details class="acc" data-k="settings"><summary>Güncelleme ve ayarlar</summary><div id="mSettings"></div></details>
+  <details class="acc" data-k="src"><summary>Veriler nereden geliyor?</summary><div><p class="note">Uydu görüntüsü: Esri World Imagery. Derinlik ve eğriler: EMODnet Bathymetry. Dip yapısı (kaya, kum, çamur) ve deniz çayırı: EMODnet Seabed Habitats, EUSeaMap 2023. Rüzgar, basınç, yağış: Open-Meteo. Dalga, akıntı, deniz suyu sıcaklığı: Open-Meteo Marine. Yeni meralar (mendirek, iskele, burun, plaj): OpenStreetMap. Ay ve güneş hesabı telefonda yapılır. Yasal boylar: 6/2 Amatör Su Ürünleri Tebliği (2024/21). Hiçbiri anahtar ya da üyelik istemez.</p><p class="note">Puanlar balıkçı bilgisine dayalı bir tahmindir; deniz her zaman sürpriz yapar.</p></div></details>
+</div>
+<div id="toast" class="glass" hidden></div>
+<div id="dlg" hidden><div class="glass" id="dlgBox"></div></div>
 
-<!-- SOR -->
-<section id="v-sor" class="band" hidden><div class="wrap">
-  <div class="grid2">
-    <div class="card">
-      <h3>Bu ne balığı?</h3>
-      <p class="lead">Fotoğrafını yükle; türü, yasal boyunu ve yenip yenmeyeceğini söyleyeyim. Boy tahmini için yanına bilinen bir şey koy (çakmak 8 cm, sigara paketi 9 cm).</p>
-      <div class="drop">
-        <input type="file" id="fishImg" accept="image/*" aria-label="Balık fotoğrafı">
-        <img id="fishPrev" alt="" hidden>
-      </div>
-      <button class="btn pri" id="idBtn" type="button" style="margin-top:12px" disabled>Tanımla</button>
-      <div id="idOut" style="margin-top:12px"></div>
-    </div>
-    <div class="card">
-      <h3>Usta'ya sor</h3>
-      <p class="lead">Seçili mera, bugünün ayı, saatleri ve girdiğin deniz durumu sorunla birlikte gider.</p>
-      <div class="chat" id="chat"></div>
-      <div class="seg" id="quickQ"></div>
-      <form id="askForm" style="display:flex;gap:8px"><input id="askIn" placeholder="Bu akşam Evrenseki'de ne atayım?" maxlength="300"><button class="btn pri" type="submit">Sor</button></form>
-      <p class="note" id="aiNote"></p>
-    </div>
-  </div>
-</div></section>
-</main>
-
-<nav class="tabs" aria-label="Bölümler">
-  <a href="#bugun" data-v="bugun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16c3-4 5-4 8 0s5 4 8 0 3-2 4-1"/><circle cx="12" cy="7" r="3"/></svg>Bugün</a>
-  <a href="#yakin" data-v="yakin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-7 7-12a7 7 0 1 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Yakınımda</a>
-  <a href="#turler" data-v="turler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12c4-6 11-6 15 0-4 6-11 6-15 0z"/><path d="M18 12l4-4v8z"/></svg>Türler</a>
-  <a href="#defter" data-v="defter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Defter</a>
-  <a href="#sor" data-v="sor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>Sor</a>
-</nav>
-
+<script src="leaflet/leaflet.js"></script>
 <script>
 {
-/* ---------- Astronomi (SunCalc formülleri) ---------- */
+/* ============ Yardımcılar ============ */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hm=t=>t==null?'—':new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+const dayName=t=>{const d=Math.round((new Date(t).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5);return d===0?'bugün':d===1?'yarın':new Date(t).toLocaleDateString('tr-TR',{weekday:'short'})};
+const H1=3600e3;
+let toastT;function toast(m,ms=2600){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,ms)}
+const APP=!!window.Android;
+
+/* İnternet: telefonda Java köprüsü (CORS yok), tarayıcıda fetch */
+const NET={seq:0,cb:{},get(url,ms=30000){
+  if(window.Android&&Android.http)return new Promise((res,rej)=>{const id='r'+(++this.seq);this.cb[id]={res,rej};
+    try{Android.http(id,url)}catch(e){delete this.cb[id];rej(e);return}
+    setTimeout(()=>{if(this.cb[id]){delete this.cb[id];rej('zaman aşımı')}},ms)});
+  return fetch(url).then(r=>{if(!r.ok)throw r.status;return r.text()})}};
+window.__nh=(id,st,body)=>{const c=NET.cb[id];if(!c)return;delete NET.cb[id];(st>=200&&st<300)?c.res(body):c.rej(st)};
+const getJSON=async url=>JSON.parse(await NET.get(url));
+
+/* ============ Astronomi ============ */
 const PI=Math.PI,sin=Math.sin,cos=Math.cos,tan=Math.tan,asin=Math.asin,atan=Math.atan2,acos=Math.acos,rad=PI/180;
 const dayMs=864e5,J1970=2440588,J2000=2451545,e=rad*23.4397;
 const toDays=d=>d/dayMs-0.5+J1970-J2000;
@@ -341,33 +223,23 @@ const moonIllum=t=>{const d=toDays(t),s=sunC(d),m=moonC(d),sd=149598000;
   const ang=atan(cos(s.dec)*sin(s.ra-m.ra),sin(s.dec)*cos(m.dec)-cos(s.dec)*sin(m.dec)*cos(s.ra-m.ra));
   return{f:(1+cos(inc))/2,phase:0.5+0.5*inc*(ang<0?-1:1)/PI}};
 
-/* Bir günün olayları: güneş doğ/bat, ay doğ/bat, ay üst/alt geçiş */
-const STEP=5*60e3;
-function dayEvents(day0,lat,lng){
-  const ev={sunrise:null,sunset:null,dawn:null,dusk:null,moon:[]};
-  const a=day0-3*3600e3,b=day0+27*3600e3;
-  let ps=sunAlt(a,lat,lng),pm=moonAlt(a,lat,lng),pm2=moonAlt(a-STEP,lat,lng);
-  for(let t=a+STEP;t<=b;t+=STEP){
-    const s=sunAlt(t,lat,lng),m=moonAlt(t,lat,lng);
-    const inDay=t>=day0&&t<day0+dayMs;
-    if(inDay){
-      if(ps< -0.833&&s>=-0.833)ev.sunrise=t-STEP*(s+0.833)/(s-ps);
-      if(ps>=-0.833&&s< -0.833)ev.sunset=t-STEP*(s+0.833)/(s-ps);
-      if(ps< -6&&s>=-6)ev.dawn=t;if(ps>=-6&&s< -6)ev.dusk=t;
-    }
-    if(pm<0.133&&m>=0.133)ev.moon.push({k:'rise',t:t-STEP*(m-0.133)/(m-pm)});
-    if(pm>=0.133&&m<0.133)ev.moon.push({k:'set',t:t-STEP*(m-0.133)/(m-pm)});
-    if(pm>pm2&&pm>=m)ev.moon.push({k:'up',t:t-STEP});
-    if(pm<pm2&&pm<=m)ev.moon.push({k:'down',t:t-STEP});
-    ps=s;pm2=pm;pm=m;
-  }
-  return ev;
-}
 
-/* ---------- Veri ---------- */
-const MON=['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
-const TYPES={kayalik:'Kayalık',kumsal:'Kumsal',liman:'Liman / mendirek',nehir:'Nehir ağzı'};
-/* m: aylık sezon uyumu, h: mera tipi uyumu, tw/day/night: zaman tercihi, foam/murk: köpük ve bulanık suya tepki */
+const evCache=new Map();
+function dayEvents(day0,lat,lng){
+  const key=day0+'|'+lat.toFixed(1)+'|'+lng.toFixed(1);if(evCache.has(key))return evCache.get(key);
+  const ev={sunrise:null,sunset:null,moon:[]},STEP=5*60e3,a=day0-3*H1,b=day0+27*H1;
+  let ps=sunAlt(a,lat,lng),pm=moonAlt(a,lat,lng),pm2=moonAlt(a-STEP,lat,lng);
+  for(let t=a+STEP;t<=b;t+=STEP){const s=sunAlt(t,lat,lng),m=moonAlt(t,lat,lng);
+    if(t>=day0&&t<day0+864e5){if(ps<-.833&&s>=-.833)ev.sunrise=t-STEP*(s+.833)/(s-ps);if(ps>=-.833&&s<-.833)ev.sunset=t-STEP*(s+.833)/(s-ps)}
+    if(pm<.133&&m>=.133)ev.moon.push({k:'rise',t:t-STEP*(m-.133)/(m-pm)});
+    if(pm>=.133&&m<.133)ev.moon.push({k:'set',t:t-STEP*(m-.133)/(m-pm)});
+    if(pm>pm2&&pm>=m)ev.moon.push({k:'up',t:t-STEP});if(pm<pm2&&pm<=m)ev.moon.push({k:'down',t:t-STEP});
+    ps=s;pm2=pm;pm=m}
+  evCache.set(key,ev);return ev}
+const day0Of=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+function phaseName(p){if(p<.03||p>.97)return'Yeni ay';if(p<.22)return'Hilal (büyüyen)';if(p<.28)return'İlk dördün';if(p<.47)return'Şişkin (büyüyen)';if(p<.53)return'Dolunay';if(p<.72)return'Şişkin (küçülen)';if(p<.78)return'Son dördün';return'Hilal (küçülen)'}
+
+/* ============ Türler ve meralar ============ */
 const SP=[
  {id:'levrek',n:'Levrek',lat:'Dicentrarchus labrax',min:25,lim:'kg',m:[1,.9,.8,.6,.4,.3,.3,.3,.5,.8,1,1],h:{kayalik:.85,kumsal:.8,liman:.8,nehir:1},tw:1,day:.25,night:.65,foam:.14,murk:.08,how:'Spin: 9–12 cm silikon shad veya minnow, köpüklü suda yavaş sarım. Dip: canlı karides, sardalya fileto.'},
  {id:'cipura',n:'Çipura',lat:'Sparus aurata',min:20,lim:'kg',m:[.7,.6,.6,.6,.6,.7,.8,.9,1,1,1,.85],h:{kayalik:.9,kumsal:.7,liman:.9,nehir:.75},tw:.7,day:.6,night:.75,foam:0,murk:-.04,how:'Dip: yengeç, midye, sülünez, karides. Uzun köstek, ince misina; vuruşu bekle, hemen tepme.'},
@@ -381,14 +253,7 @@ const SP=[
  {id:'barakuda',n:'Barakuda',lat:'Sphyraena spp.',min:0,lim:'kg',m:[.4,.3,.3,.4,.5,.6,.7,.8,.9,1,.9,.6],h:{kayalik:.8,kumsal:.5,liman:.9,nehir:.6},tw:.95,day:.35,night:.35,foam:0,murk:-.05,how:'Spin: ince uzun minnow, gün batımı. Dişli; tel köstek şart.'},
  {id:'kaya',n:'Kaya balığı',lat:'Gobiidae',min:0,lim:'kg',m:[.8,.8,.8,.8,.8,.8,.8,.8,.8,.8,.8,.8],h:{kayalik:1,kumsal:.2,liman:.8,nehir:.4},tw:.6,day:.7,night:.4,foam:0,murk:0,how:'Kaya aralarına küçük iğne, karides parçası. Kolay ama büyük balık değil.'}
 ];
-const DEF_SPOTS=[
- {id:'evrenseki',n:'Evrenseki liman ağzı',t:'liman',lat:36.729,lng:31.566,f:200,q:'Evrenseki Balıkçı Barınağı Manavgat'},
- {id:'kayalik',n:'Benim kayalık',t:'kayalik',lat:36.745,lng:31.52,f:200},
- {id:'bogaz',n:'Manavgat ırmak ağzı',t:'nehir',lat:36.734,lng:31.494,f:190,q:'Manavgat Boğazı Kleopatra Plajı'},
- {id:'side',n:'Side antik liman',t:'kayalik',lat:36.767,lng:31.388,f:225,q:'Side Antik Liman'},
- {id:'kumsal',n:'Titreyengöl kumsalı',t:'kumsal',lat:36.755,lng:31.438,f:200,q:'Titreyengöl Plajı Side'}
-];
-/* Bilinen kıyı meraları (Antalya kıyısı). Konumlar yaklaşık; f = kıyıdan denize bakış yönü (derece) */
+
 const MERA=[
  {id:'bogaz',n:'Manavgat ırmak ağzı (Boğaz)',a:'Manavgat',t:'nehir',lat:36.734,lng:31.494,f:190,q:'Manavgat Boğazı Kleopatra Plajı',note:'Mendirek üstü ve çevresi; levrek ve lüfer için bölgenin en bilinen yeri. Yağmurdan sonra bulanık suda levrek.'},
  {id:'evrenseki',n:'Evrenseki balıkçı barınağı',a:'Manavgat',t:'liman',lat:36.729,lng:31.566,f:200,q:'Evrenseki Balıkçı Barınağı Manavgat',note:'Mendirek ucu at-çek ve dip; liman içi sert havada korunaklı.'},
@@ -422,587 +287,455 @@ const MERA=[
  {id:'finike',n:'Finike limanı',a:'Finike',t:'liman',lat:36.297,lng:30.148,f:150,q:'Finike Marina',note:'Mendirek; çipura, levrek.'},
  {id:'kas',n:'Kaş limanı',a:'Kaş',t:'liman',lat:36.199,lng:29.638,f:200,q:'Kaş Limanı',note:'Derin su yakın; büyük çipura, sinarit.'}
 ];
-const TOWNS=[['Manavgat',36.786,31.443],['Side',36.767,31.390],['Evrenseki',36.738,31.560],['Kızılot',36.717,31.610],['Çolaklı',36.800,31.300],['Belek',36.860,31.055],['Antalya',36.887,30.703],['Konyaaltı',36.865,30.640],['Kemer',36.600,30.560],['Okurcalar',36.665,31.700],['Alanya',36.544,31.999],['Gazipaşa',36.270,32.316]];
-const WIND={yildiz:['Yıldız (K)',0],poyraz:['Poyraz (KD)',45],gundogusu:['Gündoğusu (D)',90],kesisleme:['Keşişleme (GD)',135],kible:['Kıble (G)',180],lodos:['Lodos (GB)',225],gunbatisi:['Günbatısı (B)',270],karayel:['Karayel (KB)',315]};
-const COND=[
- {k:'p',l:'Basınç',o:[['dus','Düşüyor'],['sabit','Sabit'],['yuk','Yükseliyor']]},
- {k:'d',l:'Rüzgar nereden esiyor?',o:[['?','Bilmiyorum']].concat(Object.entries(WIND).map(([k,v])=>[k,v[0]]))},
- {k:'w',l:'Rüzgar gücü',o:[['sakin','Sakin (<10 km/s)'],['orta','Orta (10–25)'],['sert','Sert (25–40)'],['firtina','Fırtına (40+)']]},
- {k:'s',l:'Deniz',o:[['carsaf','Çarşaf'],['hafif','Hafif dalga'],['kopuk','Köpüklü'],['sert','Sert dalga']]},
- {k:'c',l:'Su',o:[['berrak','Berrak'],['hafif','Hafif bulanık'],['camur','Çamurlu']]}
-];
 
-/* ---------- Otomatik hava (MET Norway, arka planda güncellenir) ---------- */
-let WX={"manavgat":{"n":"Manavgat\u2013Side","lat":36.73,"lng":31.5,"upd":"2026-11-27T09:20:00Z","src":"MET Norway (api.met.no)","h":[[1795773600000,1019.5,6.8,256,19.9,11,0.0],[1795777200000,1019.0,10.1,256,20.2,16,0.0],[1795780800000,1018.8,11.9,256,20.1,43,0.0],[1795784400000,1018.8,11.2,261,19.7,74,0.0],[1795788000000,1018.6,9.0,293,17.9,14,0.0],[1795791600000,1018.5,6.8,11,15.2,82,0.0],[1795795200000,1018.6,6.8,32,14.1,83,0.0],[1795798800000,1018.7,7.9,35,12.7,98,0.0],[1795802400000,1018.6,8.6,32,12.8,99,0.0],[1795806000000,1018.5,9.0,33,12.8,98,0.0],[1795809600000,1018.7,8.3,39,12.2,98,0.0],[1795813200000,1018.8,7.9,42,11.0,91,0.0],[1795816800000,1018.6,7.9,42,9.9,80,0.0],[1795820400000,1018.2,8.6,41,9.3,94,0.0],[1795824000000,1017.9,8.3,41,8.9,99,0.0],[1795827600000,1017.7,7.2,41,8.7,100,0.0],[1795831200000,1017.5,7.2,40,8.9,98,0.0],[1795834800000,1017.0,7.6,39,8.7,97,0.0],[1795838400000,1016.8,7.9,38,8.5,99,0.0],[1795842000000,1016.9,7.9,37,8.6,99,0.0],[1795845600000,1017.3,7.9,38,10.9,100,0.0],[1795849200000,1017.3,8.3,40,14.6,100,0.0],[1795852800000,1017.2,6.1,33,17.7,100,0.0],[1795856400000,1016.8,5.0,333,19.4,100,0.0],[1795860000000,1016.0,6.8,301,19.9,98,0.0],[1795863600000,1015.2,9.0,303,20.2,94,0.0],[1795867200000,1014.9,10.4,300,20.2,91,0.0],[1795870800000,1014.4,10.8,325,19.4,66,0.0],[1795874400000,1013.9,10.1,334,17.6,71,0.0],[1795878000000,1013.9,10.4,355,15.5,94,0.0],[1795881600000,1014.0,11.5,7,15.0,99,0.0],[1795885200000,1013.7,11.9,10,14.8,99,0.0],[1795888800000,1013.5,11.5,13,14.1,100,0.0],[1795892400000,1013.4,10.8,27,13.1,100,0.0],[1795896000000,1013.4,10.8,36,12.1,100,0.0],[1795899600000,1013.1,10.1,39,11.4,100,0.0],[1795903200000,1012.8,9.4,38,11.5,100,0.0],[1795906800000,1012.3,9.0,39,11.7,98,0.0],[1795910400000,1012.1,9.0,37,11.5,98,0.0],[1795914000000,1011.8,9.4,35,11.4,98,0.0],[1795917600000,1011.4,9.4,39,11.4,97,0.0],[1795921200000,1011.4,9.4,40,10.5,98,0.0],[1795924800000,1011.5,10.4,37,10.3,90,0.0],[1795928400000,1011.4,10.4,40,10.5,9,0.0],[1795932000000,1011.7,9.7,43,12.3,10,0.0],[1795935600000,1012.1,8.3,37,17.4,9,0.0],[1795939200000,1012.2,8.6,322,20.1,0,0.0],[1795942800000,1012.2,9.0,274,20.9,0,0.0],[1795946400000,1011.8,10.8,275,21.3,0,0.0],[1795950000000,1011.4,12.6,275,21.4,0,0.0],[1795953600000,1011.2,13.7,278,21.1,1,0.0],[1795957200000,1011.3,14.4,277,20.2,2,0.0],[1795960800000,1011.7,15.1,278,18.5,3,0.0],[1795964400000,1012.1,12.2,326,16.1,4,0.0],[1795968000000,1012.4,9.7,14,15.5,12,0.0],[1795971600000,1012.8,7.9,35,14.7,9,0.0],[1795975200000,1012.9,7.9,41,13.7,12,0.0],[1795978800000,1013.0,7.6,36,13.0,20,0.0],[1795982400000,1013.2,8.3,40,12.8,46,0.0],[1795986000000,1013.2,8.6,37,12.0,44,0.0],[1795989600000,1013.1,7.9,42,11.4,30,0.0],[1795993200000,1012.8,7.6,44,10.4,34,0.0],[1795996800000,1012.6,8.6,47,9.8,35,0.0],[1796018400000,1013.9,10.1,39,11.7,54,0.0],[1796040000000,1011.6,13.7,356,19.4,98,0.0],[1796061600000,1012.6,25.2,41,14.1,25,0.0],[1796083200000,1012.2,11.2,28,12.0,15,0.0],[1796104800000,1012.1,18.0,27,13.0,84,0.3],[1796126400000,1011.0,23.4,32,14.3,68,0.2],[1796148000000,1012.1,32.8,32,10.6,64,0.0],[1796169600000,1012.1,32.0,31,8.6,40,0.0],[1796191200000,1013.7,22.7,33,8.9,29,0.0],[1796212800000,1013.7,17.3,30,14.3,1,0.0],[1796234400000,1015.9,14.0,36,6.7,22,0.0],[1796256000000,1016.0,11.9,35,5.4,20,0.4],[1796277600000,1014.9,11.5,48,8.3,38,5.2],[1796299200000,1013.0,6.5,180,13.2,80,6.2],[1796320800000,1014.0,12.2,66,8.7,39,0.3],[1796342400000,1014.1,9.4,334,6.6,28,0.0]]},"antalya":{"n":"Antalya","lat":36.87,"lng":30.71,"upd":"2026-11-27T09:20:00Z","src":"MET Norway (api.met.no)","h":[[1795773600000,1019.6,3.6,246,20.3,44,0.0],[1795777200000,1019.1,4.3,200,20.6,77,0.0],[1795780800000,1018.9,6.5,199,20.4,87,0.0],[1795784400000,1018.8,6.1,198,19.9,43,0.0],[1795788000000,1018.7,4.7,212,19.0,83,0.0],[1795791600000,1018.6,3.6,266,17.6,90,0.0],[1795795200000,1018.7,4.7,304,16.5,96,0.0],[1795798800000,1018.8,6.5,327,15.3,94,0.0],[1795802400000,1018.8,7.9,332,14.4,97,0.0],[1795806000000,1018.7,9.4,336,14.1,94,0.0],[1795809600000,1018.8,9.4,331,13.2,80,0.0],[1795813200000,1018.9,9.4,328,12.1,66,0.0],[1795816800000,1018.7,9.7,332,11.3,80,0.0],[1795820400000,1018.4,10.8,335,10.7,82,0.0],[1795824000000,1018.2,11.9,332,10.3,80,0.0],[1795827600000,1018.0,12.2,327,10.0,91,0.0],[1795831200000,1017.7,12.2,329,10.0,90,0.0],[1795834800000,1017.2,13.0,329,10.0,97,0.0],[1795838400000,1017.2,13.0,326,10.3,96,0.0],[1795842000000,1017.2,13.3,330,10.2,100,0.0],[1795845600000,1017.5,13.3,332,12.0,100,0.0],[1795849200000,1017.5,13.0,336,14.8,98,0.0],[1795852800000,1017.5,10.8,337,18.0,99,0.0],[1795856400000,1017.1,10.8,341,19.4,96,0.0],[1795860000000,1016.2,9.0,349,20.1,98,0.0],[1795863600000,1015.4,6.1,358,20.4,96,0.0],[1795867200000,1015.0,4.3,284,20.4,94,0.0],[1795870800000,1014.5,6.1,325,20.1,78,0.0],[1795874400000,1014.3,6.5,312,19.4,23,0.0],[1795878000000,1014.2,7.6,314,17.8,23,0.0],[1795881600000,1014.3,10.4,320,16.6,94,0.0],[1795885200000,1014.2,11.9,325,15.5,92,0.0],[1795888800000,1014.1,11.9,318,14.2,98,0.0],[1795892400000,1013.8,12.2,320,13.1,99,0.0],[1795896000000,1013.7,12.2,321,12.5,98,0.0],[1795899600000,1013.5,13.3,328,12.0,99,0.0],[1795903200000,1013.2,14.8,330,12.1,89,0.0],[1795906800000,1012.7,15.1,334,12.5,92,0.0],[1795910400000,1012.6,15.5,337,12.8,81,0.0],[1795914000000,1012.4,15.5,337,12.8,63,0.0],[1795917600000,1012.0,16.9,338,12.5,65,0.0],[1795921200000,1012.0,16.6,338,12.3,85,0.0],[1795924800000,1012.0,17.3,335,12.3,77,0.0],[1795928400000,1012.0,17.6,333,12.2,83,0.0],[1795932000000,1012.2,16.2,335,13.7,88,0.0],[1795935600000,1012.6,15.1,338,16.3,69,0.0],[1795939200000,1012.6,14.0,336,18.9,43,0.0],[1795942800000,1012.3,8.3,323,20.6,15,0.0],[1795946400000,1011.9,9.0,206,21.2,5,0.0],[1795950000000,1011.5,18.7,194,21.2,4,0.0],[1795953600000,1011.3,22.3,194,21.1,2,0.0],[1795957200000,1011.4,24.1,197,20.6,6,0.0],[1795960800000,1011.5,20.5,192,19.9,5,0.0],[1795964400000,1011.9,17.3,185,18.8,2,0.0],[1795968000000,1012.3,14.4,310,17.9,2,0.0],[1795971600000,1012.6,12.6,341,16.4,2,0.0],[1795975200000,1012.7,9.7,343,15.0,6,0.0],[1795978800000,1013.1,8.3,341,14.1,21,0.0],[1795982400000,1013.3,8.3,341,13.3,59,0.0],[1795986000000,1013.3,9.4,339,12.9,59,0.0],[1795989600000,1013.3,10.1,333,12.7,62,0.0],[1795993200000,1013.0,10.4,337,12.5,57,0.0],[1795996800000,1012.8,10.1,328,12.3,60,0.0],[1796018400000,1014.1,9.4,334,13.2,100,0.0],[1796040000000,1011.9,8.6,9,20.1,80,0.0],[1796061600000,1013.3,16.6,342,15.9,67,0.0],[1796083200000,1013.2,19.4,340,13.5,23,0.0],[1796104800000,1013.1,21.6,337,12.8,10,0.4],[1796126400000,1011.5,18.4,360,17.1,62,1.0],[1796148000000,1014.0,25.9,333,12.4,32,0.0],[1796169600000,1014.6,28.8,325,9.9,3,0.0],[1796191200000,1016.1,29.9,323,9.3,4,0.0],[1796212800000,1014.3,23.0,347,14.6,0,0.0],[1796234400000,1016.4,15.8,330,10.0,47,0.0],[1796256000000,1016.3,12.2,343,8.3,67,0.0],[1796277600000,1015.0,11.9,334,8.9,47,0.0],[1796299200000,1013.3,11.9,346,13.1,74,0.0],[1796320800000,1015.0,23.0,327,9.2,37,0.0],[1796342400000,1015.8,27.4,329,7.5,12,0.0]]},"alanya":{"n":"Alanya","lat":36.54,"lng":32.0,"upd":"2026-11-27T09:20:00Z","src":"MET Norway (api.met.no)","h":[[1795773600000,1019.5,10.4,285,18.8,2,0.0],[1795777200000,1019.1,12.2,284,19.0,7,0.0],[1795780800000,1018.9,13.7,284,19.1,9,0.0],[1795784400000,1018.9,13.3,296,19.1,31,0.0],[1795788000000,1018.6,12.2,299,19.0,21,0.0],[1795791600000,1018.4,12.2,318,18.7,76,0.0],[1795795200000,1018.5,12.2,349,18.1,96,0.0],[1795798800000,1018.6,10.8,14,17.8,96,0.0],[1795802400000,1018.6,10.1,29,17.9,100,0.0],[1795806000000,1018.5,9.7,31,18.0,99,0.0],[1795809600000,1018.6,9.7,14,18.1,99,0.0],[1795813200000,1018.7,10.4,8,18.1,100,0.0],[1795816800000,1018.4,11.2,12,17.9,99,0.0],[1795820400000,1018.0,11.2,16,18.0,98,0.0],[1795824000000,1017.7,9.7,21,17.9,98,0.0],[1795827600000,1017.4,8.3,18,18.0,98,0.0],[1795831200000,1017.3,9.0,17,18.2,99,0.0],[1795834800000,1016.9,10.4,31,17.9,95,0.0],[1795838400000,1016.6,8.6,37,17.9,98,0.0],[1795842000000,1016.7,9.4,31,18.0,100,0.0],[1795845600000,1017.1,10.1,30,18.3,100,0.0],[1795849200000,1017.2,8.6,28,18.7,99,0.0],[1795852800000,1017.0,6.5,316,19.9,100,0.0],[1795856400000,1016.6,6.8,271,20.0,98,0.0],[1795860000000,1015.8,10.1,279,20.1,94,0.0],[1795863600000,1015.1,13.3,287,20.2,73,0.0],[1795867200000,1014.7,14.4,286,20.2,38,0.0],[1795870800000,1014.1,16.9,305,20.2,84,0.0],[1795874400000,1013.7,16.6,294,20.1,97,0.0],[1795878000000,1013.8,17.3,317,19.9,95,0.0],[1795881600000,1013.9,16.6,354,19.5,96,0.0],[1795885200000,1013.7,14.8,16,18.9,99,0.0],[1795888800000,1013.5,12.6,23,18.9,100,0.0],[1795892400000,1013.4,11.5,37,18.8,100,0.0],[1795896000000,1013.3,10.8,42,18.8,100,0.0],[1795899600000,1013.0,9.4,41,18.7,100,0.0],[1795903200000,1012.6,8.3,31,18.5,99,0.0],[1795906800000,1012.0,10.4,27,18.0,100,0.0],[1795910400000,1011.9,11.9,30,17.8,100,0.0],[1795914000000,1011.7,11.5,37,17.8,99,0.0],[1795917600000,1011.3,13.0,46,17.1,100,0.0],[1795921200000,1011.2,12.6,45,17.1,100,0.0],[1795924800000,1011.2,9.4,51,17.0,98,0.0],[1795928400000,1011.3,6.8,77,17.3,93,0.0],[1795932000000,1011.9,7.6,94,18.1,94,0.0],[1795935600000,1012.3,10.4,99,19.2,82,0.0],[1795939200000,1012.4,7.9,100,19.7,48,0.0],[1795942800000,1012.4,14.4,222,19.8,3,0.0],[1795946400000,1011.9,18.7,270,20.0,10,0.0],[1795950000000,1011.5,16.9,280,20.1,12,0.0],[1795953600000,1011.4,11.5,258,20.0,12,0.0],[1795957200000,1011.5,10.4,247,19.9,9,0.0],[1795960800000,1011.8,6.8,210,19.9,16,0.0],[1795964400000,1012.1,6.8,218,19.8,10,0.0],[1795968000000,1012.5,7.2,279,19.4,8,0.0],[1795971600000,1012.7,8.3,340,18.9,5,0.0],[1795975200000,1012.8,9.4,7,18.3,13,0.0],[1795978800000,1012.9,7.9,14,17.9,14,0.0],[1795982400000,1013.1,8.6,14,17.4,23,0.0],[1795986000000,1013.0,10.1,23,17.0,26,0.0],[1795989600000,1012.9,10.1,28,17.0,16,0.0],[1795993200000,1012.7,10.1,34,16.7,22,0.0],[1795996800000,1012.6,9.7,41,16.4,20,0.0],[1796018400000,1013.6,9.4,46,15.9,66,0.0],[1796040000000,1011.4,14.8,273,18.7,99,0.0],[1796061600000,1012.3,15.8,47,16.2,23,0.0],[1796083200000,1011.4,16.2,44,15.1,34,0.0],[1796104800000,1011.5,14.0,46,15.5,100,0.0],[1796126400000,1009.8,2.9,273,18.6,62,5.2],[1796148000000,1011.3,28.1,60,12.2,94,0.0],[1796169600000,1011.5,19.8,48,11.2,2,0.0],[1796191200000,1013.3,13.7,54,11.4,12,0.0],[1796212800000,1013.5,2.9,205,15.1,9,0.0],[1796234400000,1015.3,18.7,43,12.4,17,0.1],[1796256000000,1015.7,10.8,72,12.9,48,3.0],[1796277600000,1015.5,15.5,116,11.9,73,24.4],[1796299200000,1013.5,20.5,129,13.0,43,12.0],[1796320800000,1014.2,12.6,192,13.6,38,1.4],[1796342400000,1013.4,5.8,61,12.1,29,0.0]]},"kas":{"n":"Ka\u015f\u2013Finike","lat":36.2,"lng":29.64,"upd":"2026-11-27T09:20:00Z","src":"MET Norway (api.met.no)","h":[[1795773600000,1020.0,6.1,197,18.6,89,0.0],[1795777200000,1019.5,6.8,203,18.4,60,0.0],[1795780800000,1019.2,6.5,208,18.2,98,0.0],[1795784400000,1019.0,5.4,210,17.7,99,0.0],[1795788000000,1018.9,5.0,223,17.1,99,0.0],[1795791600000,1018.9,4.7,253,16.0,99,0.0],[1795795200000,1019.1,2.9,278,15.5,99,0.0],[1795798800000,1019.1,3.6,307,15.2,94,0.0],[1795802400000,1019.1,5.0,326,14.9,90,0.0],[1795806000000,1018.8,5.8,335,14.7,91,0.0],[1795809600000,1018.9,6.5,346,14.6,96,0.0],[1795813200000,1018.9,8.3,9,14.4,94,0.0],[1795816800000,1018.6,10.4,20,14.2,98,0.0],[1795820400000,1018.0,11.2,21,14.0,96,0.0],[1795824000000,1018.0,10.4,33,14.2,96,0.0],[1795834800000,1017.1,11.2,48,14.3,100,0.0],[1795845600000,1017.3,12.2,40,15.3,99,0.0],[1795856400000,1017.1,12.6,90,19.1,71,0.0],[1795867200000,1014.5,13.0,113,19.7,24,0.0],[1795878000000,1014.0,15.5,82,17.1,73,0.0],[1795888800000,1013.9,11.2,351,15.4,98,0.0],[1795899600000,1013.1,14.0,25,16.4,94,0.0],[1795910400000,1012.4,9.7,320,16.7,78,0.0],[1795921200000,1011.9,10.8,200,15.1,29,0.0],[1795932000000,1012.5,8.6,349,16.4,30,0.0],[1795942800000,1013.0,5.8,73,18.7,58,0.0],[1795953600000,1011.8,13.3,158,18.8,29,0.0],[1795964400000,1012.4,24.1,66,16.5,28,0.2],[1795975200000,1013.1,31.0,47,14.9,30,0.1],[1795986000000,1012.4,30.6,41,14.8,18,0.0],[1795996800000,1012.0,31.7,46,15.1,57,0.5],[1796018400000,1012.4,9.7,31,14.9,91,0.2],[1796040000000,1011.7,14.8,104,18.5,90,0.2],[1796061600000,1012.6,5.4,298,14.8,69,0.0],[1796083200000,1012.4,6.8,278,15.6,96,0.0],[1796104800000,1012.0,6.5,268,15.7,18,0.0],[1796126400000,1010.5,10.4,227,17.4,1,0.3],[1796148000000,1012.2,7.2,103,12.7,61,0.7],[1796169600000,1012.3,9.0,267,11.9,41,0.5]]}};
-const WKEYS=['yildiz','poyraz','gundogusu','kesisleme','kible','lodos','gunbatisi','karayel'];
+const TYPES={kayalik:'Kayalık',kumsal:'Kumsal',liman:'Liman / mendirek',nehir:'Nehir ağzı'};
+const WIND8=[['Yıldız','K'],['Poyraz','KD'],['Gündoğusu','D'],['Keşişleme','GD'],['Kıble','G'],['Lodos','GB'],['Günbatısı','B'],['Karayel','KB']];
+const windName=d=>WIND8[Math.round(((d%360)+360)%360/45)%8];
 const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
-function regionOf(spot){let best=null,bd=1e9;for(const [id,r] of Object.entries(WX)){const d=Math.hypot((r.lat-spot.lat)*111,(r.lng-spot.lng)*89);if(d<bd){bd=d;best=Object.assign({id},r)}}return best}
-const wxCache=new Map();
-function wxAt(R,t){
-  const h=R&&R.h;if(!h||!h.length||t<h[0][0]-14*3600e3||t>h[h.length-1][0]+3*3600e3)return null;
-  const key=R.id+'|'+Math.round(t/6e5);if(wxCache.has(key))return wxCache.get(key);
-  let i=0;while(i<h.length-2&&h[i+1][0]<=t)i++;
-  const a=h[i],b=h[i+1]||a,f=b[0]>a[0]?Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))):0,L=k=>a[k]+(b[k]-a[k])*f;
-  let pr24=0;for(const r of h)if(r[0]>t-24*3600e3&&r[0]<=t)pr24+=r[6];
-  const o={p:L(1),ws:L(2),wd:f<.5?a[3]:b[3],temp:L(4),cc:L(5),pr:f<.5?a[6]:b[6],pr24,step:(b[0]-a[0])/3600e3,est:t<h[0][0]-30*60e3,wave:a[7]!=null&&b[7]!=null?L(7):null,sst:a[8]!=null&&b[8]!=null?L(8):null};
-  wxCache.set(key,o);return o;
-}
-function condFor(t,spot){
-  if(S.manual)return S.cond;
-  const R=regionOf(spot),x=wxAt(R,t);if(!x)return Object.assign({},S.cond,{auto:false});
-  const x3=wxAt(R,t-3*3600e3)||x,x3b=x3===x?wxAt(R,t+3*3600e3):null;
-  const dp=x3===x&&x3b?x3b.p-x.p:x.p-x3.p;
-  let on=0;for(let k=0;k<=6;k+=2){const y=wxAt(R,t-k*3600e3);if(!y)continue;const d=angDiff(y.wd,spot.f??200);if(d<90)on=Math.max(on,y.ws*Math.cos(d*rad))}
-  const lvl=['berrak','hafif','camur'];let cl=x.pr24>8?2:x.pr24>2?1:0;if(spot.t==='nehir'&&x.pr24>1)cl=Math.min(2,cl+1);
-  return{auto:true,x,R,
-    p:dp<-0.8?'dus':dp>0.8?'yuk':'sabit',
-    d:WKEYS[Math.round(x.wd/45)%8],
-    w:x.ws<10?'sakin':x.ws<25?'orta':x.ws<40?'sert':'firtina',
-    s:x.wave!=null&&isFinite(x.wave)?(x.wave<0.25?'carsaf':x.wave<0.6?'hafif':x.wave<1.3?(on>8||x.wave>0.9?'kopuk':'hafif'):'sert'):on>28?'sert':on>15?'kopuk':on>6||x.ws>12?'hafif':'carsaf',
-    c:lvl[cl]};
-}
+const FISH={levrek:{c1:'#4b5e67',c2:'#e3eaec',s:1,h:.32,z:'mid'},cipura:{c1:'#8e9ca3',c2:'#e9ecea',s:.85,h:.44,z:'bot',band:'#e2b93b'},sargoz:{c1:'#a9b3b8',c2:'#eef1f1',s:.75,h:.46,z:'bot',bars:'#222'},karagoz:{c1:'#8f9aa1',c2:'#e5e9ea',s:.6,h:.42,z:'bot',spot:1},lufer:{c1:'#2f6f80',c2:'#d4e4e7',s:1,h:.3,z:'mid'},akya:{c1:'#5f7178',c2:'#eef0ea',s:1.3,h:.38,z:'mid'},kefal:{c1:'#6f7d84',c2:'#d9dfe1',s:.9,h:.26,z:'top',lines:1},mirmir:{c1:'#bfb594',c2:'#eee9d8',s:.75,h:.38,z:'bot',bars:'#6d6346'},istavrit:{c1:'#336a8a',c2:'#dbe6ec',s:.55,h:.26,z:'top'},barakuda:{c1:'#5d6f76',c2:'#dfe5e6',s:1.35,h:.17,z:'mid'},kaya:{c1:'#7c6a50',c2:'#b9a585',s:.45,h:.3,z:'bot',mott:1}};
+function fishIcon(id,w=26,h=16){const f=FISH[id]||FISH.levrek;return`<svg viewBox="0 0 30 20" width="${w}" height="${h}" aria-hidden="true"><path d="M2 10C6 ${10-14*f.h} 16 ${10-14*f.h} 21 10C16 ${10+14*f.h} 6 ${10+14*f.h} 2 10Z" fill="${f.c1}"/><path d="M4 11C9 ${11+9*f.h} 15 ${11+9*f.h} 20 10.5" fill="${f.c2}" opacity=".85"/><path d="M20 10L28 4.5L26.5 10L28 15.5Z" fill="${f.c1}"/><circle cx="6.3" cy="9" r="1.2" fill="#0c2a31"/></svg>`}
 
-/* ---------- Durum ve kalıcılık ---------- */
-const KEY='rastgele.v1';
-let S={spots:DEF_SPOTS.slice(),spot:'evrenseki',catches:[],cond:{p:'sabit',d:'?',w:'orta',s:'hafif',c:'berrak'},chat:[],loc:{n:'Manavgat',lat:36.786,lng:31.443}};
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)S=Object.assign(S,j)}catch(_){}
-if(!S.spots.length)S.spots=DEF_SPOTS.slice();
-if(!S.cond.d)S.cond.d='?';
-S.spots.forEach(s=>{if(s.f==null){const d=DEF_SPOTS.find(x=>x.id===s.id);s.f=d?d.f:200;if(d&&!s.q)s.q=d.q}});
-const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify({spots:S.spots,spot:S.spot,catches:S.catches,cond:S.cond,loc:S.loc,manual:!!S.manual}))}catch(_){}};
-let col=null;
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const hm=t=>t==null?'—':new Date(t).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
-const spotOf=id=>S.spots.find(s=>s.id===id)||S.spots[0];
-const spOf=id=>SP.find(s=>s.id===id);
+/* ============ Durum ============ */
+const LS='rastgele2';
+let S={mine:[],catches:[],lay:{bathy:false,contour:true,subs:false,hab:false,wind:true,known:true,disc:true},base:'sat',view:null,sel:null,loc:null,face:{}};
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j)S=Object.assign(S,j,{lay:Object.assign(S.lay,j.lay||{})})}catch(_){}
+try{if(!S.catches.length){const o=JSON.parse(localStorage.getItem('rastgele.v1')||'null');if(o&&Array.isArray(o.catches))S.catches=o.catches}}catch(_){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify({mine:S.mine,catches:S.catches,lay:S.lay,base:S.base,view:S.view,sel:S.sel,loc:S.loc,face:S.face}))}catch(_){}};
+let DISC=new Map();
+const spotKey=s=>s.lat.toFixed(3)+','+s.lng.toFixed(3);
+function allSpots(){const m=new Map();MERA.forEach(s=>m.set(s.id,Object.assign({src:'known'},s)));S.mine.forEach(s=>m.set(s.id,Object.assign({src:'mine'},m.get(s.id)||{},s)));
+  if(S.lay.disc)DISC.forEach(s=>{if(!m.has(s.id))m.set(s.id,s)});
+  for(const s of m.values())if(S.face[s.id]!=null)s.f=S.face[s.id];return[...m.values()]}
+const spotById=id=>allSpots().find(s=>s.id===id);
 
-/* ---------- Puan modeli ---------- */
+/* ============ Hava, dalga, akıntı (Open-Meteo) ============ */
+const WX={};let wxAt0=0;
+const FK=['ws','wd','gust','p','temp','cc','pr'],MK=['wave','wdir','wper','cur','curd','sst'];
+function seaPoint(s,km){const f=(s.f??200)*rad;return[s.lat+km/111*Math.cos(f),s.lng+km/(111*Math.cos(s.lat*rad))*Math.sin(f)]}
+async function loadWx(spots,force){
+  const need=spots.filter(s=>force||!WX[spotKey(s)]);if(!need.length)return;
+  for(let i=0;i<need.length;i+=40){const part=need.slice(i,i+40);
+    try{
+      let f=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${part.map(s=>s.lat.toFixed(3)).join(',')}&longitude=${part.map(s=>s.lng.toFixed(3)).join(',')}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,temperature_2m,cloud_cover,precipitation&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`);
+      if(!Array.isArray(f))f=[f];
+      let m=null;try{m=await getJSON(`https://marine-api.open-meteo.com/v1/marine?latitude=${part.map(s=>seaPoint(s,1.5)[0].toFixed(3)).join(',')}&longitude=${part.map(s=>seaPoint(s,1.5)[1].toFixed(3)).join(',')}&hourly=wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction,sea_surface_temperature&past_days=1&forecast_days=7&timeformat=unixtime&timezone=GMT`);if(!Array.isArray(m))m=[m]}catch(_){}
+      part.forEach((s,j)=>{const h=f[j]&&f[j].hourly;if(!h)return;const o={t0:h.time[0]*1000,n:h.time.length};
+        o.ws=h.wind_speed_10m;o.wd=h.wind_direction_10m;o.gust=h.wind_gusts_10m;o.p=h.pressure_msl;o.temp=h.temperature_2m;o.cc=h.cloud_cover;o.pr=h.precipitation;
+        const mh=m&&m[j]&&m[j].hourly;if(mh&&mh.time&&mh.time[0]===h.time[0]){o.wave=mh.wave_height;o.wdir=mh.wave_direction;o.wper=mh.wave_period;o.cur=mh.ocean_current_velocity;o.curd=mh.ocean_current_direction;o.sst=mh.sea_surface_temperature}
+        WX[spotKey(s)]=o});
+    }catch(e){}
+  }
+  wxAt0=Date.now();
+}
+function wxAt(s,t){
+  const o=WX[spotKey(s)];if(!o)return null;const fi=(t-o.t0)/H1;if(fi<0||fi>o.n-1)return null;
+  const i=Math.floor(fi),f=fi-i,j=Math.min(o.n-1,i+1),L=k=>{const a=o[k]&&o[k][i],b=o[k]&&o[k][j];if(a==null)return b??null;if(b==null)return a;return a+(b-a)*f},N=k=>o[k]?o[k][f<.5?i:j]:null;
+  let pr24=0;for(let k=Math.max(0,i-23);k<=i;k++)pr24+=o.pr[k]||0;
+  const x={ws:L('ws'),wd:N('wd'),gust:L('gust'),p:L('p'),temp:L('temp'),cc:L('cc'),pr:N('pr'),pr24,wave:L('wave'),wdir:N('wdir'),wper:L('wper'),cur:L('cur'),curd:N('curd'),sst:L('sst')};
+  if(x.ws==null||x.wd==null)return null;
+  const p3=o.p[Math.max(0,i-3)];x.dp=x.p!=null&&p3!=null?x.p-p3:0;return x}
+function nearestWx(lat,lng,t){let best=null,bd=1e9;for(const s of allSpots()){if(!WX[spotKey(s)])continue;const d=(s.lat-lat)**2+((s.lng-lng)*.8)**2;if(d<bd){bd=d;best=s}}return best?wxAt(best,t):null}
+
+/* ============ Koşullar ve puan ============ */
+function condFor(t,s){
+  const x=wxAt(s,t)||nearestWx(s.lat,s.lng,t);if(!x)return{x:null,p:'sabit',w:'orta',sea:'hafif',c:'berrak',rel:null};
+  const d=angDiff(x.wd,s.f??200),rel=d<60?'on':d>120?'off':'side',on=d<90?x.ws*Math.cos(d*rad):0;
+  const hs=x.wave!=null?x.wave:null;
+  const sea=hs!=null?(hs<.25?'carsaf':hs<.6?'hafif':hs<1.3?(on>8||hs>.9?'kopuk':'hafif'):'sert'):(on>28?'sert':on>15?'kopuk':on>6||x.ws>12?'hafif':'carsaf');
+  let cl=x.pr24>8?2:x.pr24>2?1:0;if(s.t==='nehir'&&x.pr24>1)cl=Math.min(2,cl+1);
+  return{x,rel,on,p:x.dp<-.8?'dus':x.dp>.8?'yuk':'sabit',w:x.ws<10?'sakin':x.ws<25?'orta':x.ws<40?'sert':'firtina',sea,c:['berrak','hafif','camur'][cl]}}
+const strongW=c=>c.w==='sert'||c.w==='firtina';
+function danger(s,c){if(!c.x)return false;if(c.w==='firtina'&&s.t!=='liman')return true;if(c.x.wave!=null&&c.x.wave>1.8&&s.t!=='liman')return true;return strongW(c)&&c.rel==='on'&&(s.t==='kayalik'||s.t==='nehir')}
+function condAdj(sp,c,s){let a=0;
+  a+={dus:.07,sabit:0,yuk:-.06}[c.p]||0;a+={sakin:0,orta:.03,sert:-.08,firtina:-.35}[c.w]||0;
+  a+={carsaf:-.05,hafif:.03,kopuk:sp.foam,sert:-.2}[c.sea]||0;a+={berrak:-.02,hafif:sp.murk,camur:sp.murk>.05?.04:-.12}[c.c]||0;
+  const st=strongW(c);if(c.rel==='on'){if(c.w!=='sakin')a+=sp.foam*.8;if(st&&s.t==='kayalik')a-=.12}
+  if(c.rel==='off'){a+=sp.foam>.1?-.05:.03;if(st)a+=.1}if(st&&s.t==='liman')a+=.12;
+  if(c.x&&c.x.cur!=null&&c.x.cur>.6&&c.x.cur<2.5)a+=.03;return a}
 const g=(dt,sig)=>Math.exp(-(dt*dt)/(2*sig*sig));
 function inBan(sp,d){if(!sp.ban)return false;const md=(d.getMonth()+1)*100+d.getDate();return md>=sp.ban[0][0]*100+sp.ban[0][1]&&md<=sp.ban[1][0]*100+sp.ban[1][1]}
-/* rüzgar meraya önden mi (on), yandan mı (side), arkadan mı (off) vuruyor */
-function windRel(spot,c){if(!c.d||!WIND[c.d])return null;const diff=Math.abs(((WIND[c.d][1]-(spot.f??200))%360+540)%360-180);return diff<60?'on':diff>120?'off':'side'}
-const strongW=c=>c.w==='sert'||c.w==='firtina';
-function danger(spot,c=condFor(selT,spot)){if(c.w==='firtina'&&spot.t!=='liman')return true;return strongW(c)&&windRel(spot,c)==='on'&&(spot.t==='kayalik'||spot.t==='nehir'||c.w==='firtina')}
-function why(spot,c=condFor(selT,spot)){
-  const r=windRel(spot,c),wn=WIND[c.d]?WIND[c.d][0].split(' ')[0]:'';
-  if(danger(spot,c))return`${wn||'Sert rüzgar'} önden vuruyor — ${spot.t==='kayalik'?'kayalıkta':'kıyıda'} dalga tehlikeli, gitme.`;
-  if(strongW(c)&&spot.t==='liman')return'Sert havada liman içi korunaklı; mendirek dibinde dip oltası.';
-  if(r==='on')return c.w==='sakin'?`${wn} önden, hafif: su canlanır.`:`${wn} önden vuruyor: köpük ve bulanık su — levrek ve sargoz için iyi.`;
-  if(r==='off')return`${wn} arkadan: deniz düz, uzun atış kolay; çipura için iyi, levrek nazlı.`;
-  if(r==='side')return`${wn} yandan: akıntı oluşur, sahteyi akıntıyla sür.`;
-  return{nehir:'Nehir ağzı: tatlı-tuzlu su karışımı yem getirir.',liman:'Mendirek ucu derin suya yakın.',kayalik:'Kaya dibi; köpüklü havada daha iyi.',kumsal:'Kumsal; gece ve dalga kırılma çizgisi.'}[spot.t];
-}
-function condAdj(sp,c,spot){
-  let a=0;
-  if(spot){const r=windRel(spot,c),st=strongW(c);
-    if(r==='on'){if(c.w!=='sakin')a+=sp.foam*.8;if(st&&spot.t==='kayalik')a-=.12}
-    if(r==='off'){a+=sp.foam>.1?-.05:.03;if(st)a+=.1}
-    if(st&&spot.t==='liman')a+=.12;}
-  a+={dus:.07,sabit:0,yuk:-.06}[c.p]||0;
-  a+={sakin:0,orta:.03,sert:-.08,firtina:-.35}[c.w]||0;
-  a+={carsaf:-.05,hafif:.03,kopuk:sp.foam,sert:-.2}[c.s]||0;
-  a+={berrak:-.02,hafif:sp.murk,camur:sp.murk>.05?.04:-.12}[c.c]||0;
-  return a;
-}
-function solunar(t,ev){
-  let s=0;
-  for(const m of ev.moon){const dt=(t-m.t)/60e3;
-    if(m.k==='up'||m.k==='down')s=Math.max(s,g(dt,50));else s=Math.max(s,.6*g(dt,30));}
-  return s;
-}
-function score(t,sp,spot,ev,phase,c){
-  const d=new Date(t);c=c||condFor(t,spot);
-  if(inBan(sp,d))return 0;
+function score(t,sp,s,c){
+  const d=new Date(t);if(inBan(sp,d))return 0;
+  const ev=dayEvents(day0Of(t),s.lat,s.lng),ph=moonIllum(t).phase;
+  let sol=0;for(const m of ev.moon){const dt=(t-m.t)/60e3;sol=Math.max(sol,(m.k==='up'||m.k==='down')?g(dt,50):.6*g(dt,30))}
   const tw=Math.max(ev.sunrise?g((t-ev.sunrise)/60e3,45):0,ev.sunset?g((t-ev.sunset)/60e3,45):0);
-  const dark=ev.sunrise&&ev.sunset?(t<ev.sunrise||t>ev.sunset):false;
-  const pf=(1+cos(4*PI*phase))/2;
-  let v=.16+.3*solunar(t,ev)+.3*tw*sp.tw+.08*pf+.16*(dark?sp.night:sp.day);
-  v=v*(.35+.65*sp.m[d.getMonth()])*(.4+.6*(sp.h[spot.t]||.5))+condAdj(sp,c,spot);
-  return Math.round(Math.max(0,Math.min(1,v))*100);
-}
-function dayModel(day0,spot){
-  const ev=dayEvents(day0,spot.lat,spot.lng);
-  const pts=[];
-  for(let t=day0;t<=day0+dayMs;t+=15*60e3){
-    const ph=moonIllum(t).phase,c=condFor(t,spot);let best=0,who=null;
-    for(const sp of SP){const v=score(t,sp,spot,ev,ph,c);if(v>best){best=v;who=sp}}
-    pts.push({t,v:best,sp:who});
-  }
-  return{ev,pts,il:moonIllum(day0+12*3600e3)};
-}
+  const dark=ev.sunrise&&ev.sunset?(t<ev.sunrise||t>ev.sunset):false,pf=(1+cos(4*PI*ph))/2;
+  let v=.16+.3*sol+.3*tw*sp.tw+.08*pf+.16*(dark?sp.night:sp.day);
+  v=v*(.35+.65*sp.m[d.getMonth()])*(.4+.6*(sp.h[s.t]||.5))+condAdj(sp,c,s);
+  return Math.round(clamp(v,0,1)*100)}
+const scCache=new Map();
+function spotScore(s,t){const k=s.id+'|'+Math.round(t/9e5)+'|'+wxAt0+'|'+(s.f??'');if(scCache.has(k))return scCache.get(k);
+  const c=condFor(t,s);let best=0,sp=null;const all=[];for(const x of SP){const v=score(t,x,s,c);all.push({sp:x,v});if(v>best){best=v;sp=x}}
+  all.sort((a,b)=>b.v-a.v);const r={v:danger(s,c)?Math.min(best,15):best,sp,all,c,danger:danger(s,c)};scCache.set(k,r);return r}
+const colOf=v=>v>=70?'#ff5a36':v>=55?'#f29a2e':v>=40?'#2f9aa6':'#3b5b66';
+function whyText(s,c){
+  if(!c.x)return'Hava verisi bekleniyor; ay ve saat hesabı kullanılıyor.';
+  const wn=windName(c.x.wd)[0];
+  if(danger(s,c))return`${wn} ${Math.round(c.x.ws)} km/s ${c.rel==='on'?'tam önden vuruyor':''}${c.x.wave!=null?', dalga '+c.x.wave.toFixed(1)+' m':''}. ${s.t==='kayalik'?'Kayalıkta':'Burada'} tehlikeli — korunaklı liman içine geç.`;
+  if(strongW(c)&&s.t==='liman')return'Sert havada liman içi korunaklı; mendirek dibinde dip oltası.';
+  if(c.rel==='on')return c.w==='sakin'?`${wn} önden ve hafif: su canlanır.`:`${wn} önden vuruyor: köpük ve bulanık su — levrek ve sargoz için iyi.`;
+  if(c.rel==='off')return`${wn} arkadan: deniz düz, uzun atış kolay; çipura için iyi, levrek nazlı.`;
+  return`${wn} yandan: akıntı oluşur, sahteyi akıntıyla sür.`}
 
-/* ---------- Ay simgesi ---------- */
-function moonSvg(il,r=8,cls=''){
-  const f=il.f,wax=il.phase<.5,rx=Math.abs(1-2*f)*r;
-  let p;
-  if(wax)p=`M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx} ${r} 0 0 ${f<.5?0:1} 0 ${-r}Z`;
-  else p=`M0 ${-r}A${r} ${r} 0 0 0 0 ${r}A${rx} ${r} 0 0 ${f<.5?1:0} 0 ${-r}Z`;
-  return `<svg class="${cls}" viewBox="${-r-1} ${-r-1} ${2*r+2} ${2*r+2}" aria-hidden="true"><circle r="${r}" fill="#ffffff22" stroke="#ffffff55" stroke-width=".6"/><path d="${p}" fill="#f4f1e4"/></svg>`;
-}
-function phaseName(il){const p=il.phase;
-  if(p<.03||p>.97)return'Yeni ay';if(p<.22)return'Hilal (büyüyen)';if(p<.28)return'İlk dördün';if(p<.47)return'Şişkin (büyüyen)';
-  if(p<.53)return'Dolunay';if(p<.72)return'Şişkin (küçülen)';if(p<.78)return'Son dördün';return'Hilal (küçülen)'}
+/* ============ Takım: kurşun ve sahte ağırlığı ============ */
+const SIZES_D=[30,40,50,60,70,80,100,120,150,180],SIZES_S=[7,10,14,18,21,28,35,40];
+const up=(v,arr)=>arr.find(x=>x>=v)||arr[arr.length-1];
+function tackle(s,c,info,t){
+  const x=c.x||{ws:8,wd:200};const d=angDiff(x.wd,s.f??200),on=x.ws*Math.cos(d*rad),cross=Math.abs(x.ws*Math.sin(d*rad));
+  const hs=x.wave??clamp(Math.max(0,on)/45,.1,1.5),cur=x.cur??.4,depth=info&&info.d200!=null?info.d200:{kumsal:4,kayalik:8,liman:7,nehir:3}[s.t];
+  const ev=dayEvents(day0Of(t),s.lat,s.lng),dark=ev.sunrise&&ev.sunset&&(t<ev.sunrise-20*60e3||t>ev.sunset+20*60e3);
+  const dg=(25+55*hs+15*cur+.4*cross+(depth>15?12:0))*({kumsal:1.15,kayalik:.75,liman:.85,nehir:.9}[s.t]||1),dip=up(dg,SIZES_D);
+  const dipType={kumsal:'Piramit / tırnaklı kurşun',kayalik:'Zeytin kurşun, kayar takım',liman:'Zeytin ya da armut kurşun',nehir:'Armut kurşun'}[s.t];
+  let sg=(depth<3?10:depth<8?14:21)+(on>25?14:on>15?7:0)+(hs>.8?7:0)+(cur>1.5?4:0)-(on<-15?3:0);const spin=up(sg,SIZES_S);
+  const lure=dark?'Yüzey sahtesi / koyu renk silikon':(hs>.6||c.c!=='berrak')?'Silikon shad + jig kafa':'Minnow veya kaşık';
+  const color=dark?'koyu (siyah, mor)':c.c==='berrak'?'doğal (sardalya, gümüş)':'beyaz / chartreuse';
+  const fl=hs<.3?'2–3 g':hs<.7?'4–6 g':'8–12 g';
+  const why=[`dalga ${hs.toFixed(1)} m`,`akıntı ${cur.toFixed(1)} km/s`,on>5?`rüzgar önden ${Math.round(on)} km/s`:on<-5?`rüzgar arkadan ${Math.round(-on)} km/s`:`rüzgar yandan ${Math.round(cross)} km/s`,`200 m açıkta ~${Math.round(depth)} m`];
+  return{dip,dipType,spin,lure,color,fl,why,warn:hs>1.6?'Dalga çok yüksek: dip takımı tutmaz, liman içine geç.':null}}
 
-/* ---------- Görünüm durumu ---------- */
-const today0=(()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()})();
-let selDay=today0,selT=Date.now(),model=null;
+/* ============ Deniz dibi: derinlik ve dip yapısı (EMODnet) ============ */
+const infoCache=new Map();
+function fiURL(base,layer,lat,lng,fmt='application/json'){const d=.0006;return`${base}?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=${layer}&query_layers=${layer}&styles=&info_format=${encodeURIComponent(fmt)}&srs=EPSG:4326&bbox=${(lng-d).toFixed(5)},${(lat-d).toFixed(5)},${(lng+d).toFixed(5)},${(lat+d).toFixed(5)}&width=3&height=3&x=1&y=1&feature_count=3`}
+async function depthAt(lat,lng){
+  const k='d'+lat.toFixed(4)+','+lng.toFixed(4);if(infoCache.has(k))return infoCache.get(k);
+  let v=null;try{const j=JSON.parse(await NET.get(fiURL('https://ows.emodnet-bathymetry.eu/wms','emodnet:mean',lat,lng),15000));
+    const p=j.features&&j.features[0]&&j.features[0].properties;if(p)for(const val of Object.values(p)){const n=+val;if(isFinite(n)&&val!==null&&val!==''){v=n;break}}}catch(_){}
+  const r=v==null||Math.abs(v)>9000?null:Math.abs(v);infoCache.set(k,r);return r}
+function subTR(str){if(!str)return null;const s=String(str);
+  const R=[[/posidonia|seagrass|cymodocea|zostera/i,'Deniz çayırı (posidonya)'],[/coralligen|biogenic|reef/i,'Mercan / biyojenik resif'],[/rock|hard|bedrock|boulder/i,'Kaya'],[/coarse|gravel|pebble/i,'Çakıl / iri taneli'],[/mixed/i,'Karışık (kum-çakıl)'],[/sandy mud|muddy sand/i,'Çamurlu kum'],[/sand/i,'Kum'],[/mud/i,'Çamur']];
+  for(const [re,tr] of R)if(re.test(s))return tr;return null}
+async function featStr(base,layer,lat,lng){try{const j=JSON.parse(await NET.get(fiURL(base,layer,lat,lng),15000));return(j.features||[]).map(f=>Object.values(f.properties||{}).filter(v=>typeof v==='string').join(' ')).join(' | ')}catch(_){return''}}
+async function bottomAt(lat,lng){
+  const k='b'+lat.toFixed(4)+','+lng.toFixed(4);if(infoCache.has(k))return infoCache.get(k);
+  const base='https://ows.emodnet-seabedhabitats.eu/geoserver/emodnet_view/wms';
+  const [a,b]=await Promise.all([featStr(base,'eusm2023_subs_group',lat,lng),featStr(base,'eusm2023_eunis2019_group',lat,lng)]);
+  const hab=subTR(b),sub=subTR(a);const r={sub:hab&&/çayır|mercan/.test(hab)?hab:(sub||hab),raw:(a||b||'').slice(0,120)};infoCache.set(k,r);return r}
+const spotInfo=new Map();
+async function loadSpotInfo(s){
+  if(spotInfo.has(s.id))return spotInfo.get(s.id);
+  const info={d50:null,d200:null,d500:null,bottom:null,raw:''};spotInfo.set(s.id,info);
+  /* bilinmeyen yönde: 8 yöne bak, en derin taraf deniz */
+  if(s.src==='disc'||s.src==='mine'&&s.autoFace&&S.face[s.id]==null){
+    const dirs=[0,45,90,135,180,225,270,315],ds=await Promise.all(dirs.map(f=>{const p=seaPoint(Object.assign({},s,{f}),.35);return depthAt(p[0],p[1])}));
+    let bi=-1,bv=-1;ds.forEach((v,i)=>{if(v!=null&&v>bv){bv=v;bi=i}});if(bi>=0){s.f=dirs[bi];S.face[s.id]=s.f;save();loadWx([s],true).then(()=>{scCache.clear();refreshAll()})}}
+  const P=[.05,.2,.5].map(km=>seaPoint(s,km));
+  const [a,b,c]=await Promise.all(P.map(p=>depthAt(p[0],p[1])));info.d50=a;info.d200=b;info.d500=c;
+  const bt=await bottomAt(P[1][0],P[1][1]);info.bottom=bt.sub;info.raw=bt.raw;
+  return info}
+function bottomGuess(s,info){return(info&&info.bottom)||{kayalik:'Kaya',kumsal:'Kum',liman:'Kaya + kum (mendirek taşları)',nehir:'Çamurlu kum'}[s.t]}
 
-function renderChips(){
-  $('spotChips').innerHTML=S.spots.map(s=>`<button class="chip" data-id="${esc(s.id)}" aria-pressed="${s.id===S.spot}">${esc(s.n)}</button>`).join('');
-}
-function renderDays(){
-  const spot=spotOf(S.spot);let h='';const wk=[];
-  for(let i=0;i<7;i++){
-    const d0=today0+i*dayMs;const m=d0===selDay&&model?model:dayModel(d0,spot);
-    const best=Math.max(...m.pts.map(p=>p.v));
-    const bp=m.pts.filter(p=>p.t>Date.now()-30*60e3).sort((a,b)=>b.v-a.v)[0];if(bp)wk.push(Object.assign({d0},bp));
-    const d=new Date(d0);
-    h+=`<button class="day" data-d="${d0}" aria-pressed="${d0===selDay}">${i===0?'Bugün':d.toLocaleDateString('tr-TR',{weekday:'short'})}<span class="num">${best}</span>${moonSvg(m.il)}</button>`;
-  }
-  $('days').innerHTML=h;
-  $('week').innerHTML=wk.sort((a,b)=>b.v-a.v).slice(0,3).map(p=>`<button type="button" class="win" data-wt="${p.t}" data-wd="${p.d0}" style="width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;text-align:left;cursor:pointer"><span class="tag ${p.v>=60?'hot':''}">${p.v}</span><span>${p.sp?fishSvg(p.sp):''}</span><div><b>${new Date(p.t).toLocaleDateString('tr-TR',{weekday:'long'})} ${hm(p.t-45*60e3)}–${hm(p.t+45*60e3)}</b><div class="note">${p.sp?esc(p.sp.n):''} · ${esc(spot.n)}</div></div></button>`).join('')||'<p class="note">Hesaplanıyor…</p>';
-}
-const ro=new ResizeObserver(()=>drawCurve());ro.observe($('curveFig'));
-function drawCurve(){
-  if(!model)return;const s=$('curve'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const pl=8,pr=8,pt=18,pb=56,iw=W-pl-pr,ih=H-pt-pb;
-  const x=t=>pl+(t-selDay)/dayMs*iw,y=v=>pt+ih-(v/100)*ih;
-  let out='';
-  for(const m of model.ev.moon){if(m.t<selDay||m.t>selDay+dayMs)continue;
-    const w=(m.k==='up'||m.k==='down'?120:60)*60e3/dayMs*iw;
-    out+=`<rect x="${x(m.t)-w/2}" y="${pt}" width="${w}" height="${ih}" fill="#ffffff" opacity="${m.k==='up'||m.k==='down'?.1:.06}" rx="4"/>`;}
-  for(const k of[0,25,50,75,100])out+=`<line x1="${pl}" x2="${W-pr}" y1="${y(k)}" y2="${y(k)}" stroke="#ffffff" opacity=".08"/>`;
-  const P=model.pts;
-  const line=P.map((p,i)=>`${i?'L':'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
-  out+=`<defs><linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a36" stop-opacity=".55"/><stop offset="1" stop-color="#ff5a36" stop-opacity="0"/></linearGradient></defs>`;
-  out+=`<path d="${line}L${x(selDay+dayMs)} ${pt+ih}L${x(selDay)} ${pt+ih}Z" fill="url(#gw)"/><path d="${line}" fill="none" stroke="#ff8a6a" stroke-width="2.5" stroke-linejoin="round"/>`;
-  const sun=(t,lbl)=>t?`<g transform="translate(${x(t)},${pt+ih})"><circle r="6" fill="#ffd27a"/><text y="18" text-anchor="middle" fill="#cfe9e7" font-size="11" font-family="Barlow">${lbl} ${hm(t)}</text></g>`:'';
-  out+=sun(model.ev.sunrise,W<420?'':'Doğuş')+sun(model.ev.sunset,W<420?'':'Batış');
-  for(const m of model.ev.moon){if(m.t<selDay||m.t>selDay+dayMs||!(m.k==='up'||m.k==='down'))continue;
-    out+=`<text x="${x(m.t)}" y="${pt-5}" text-anchor="middle" fill="#cfe9e7" font-size="11" font-family="Barlow">${m.k==='up'?'Ay tepede':'Ay altta'}</text>`;}
-  for(const k of W<420?[6,12,18]:[3,6,9,12,15,18,21])out+=`<text x="${x(selDay+k*3600e3)}" y="${pt+11}" text-anchor="middle" fill="#ffffff" opacity=".4" font-size="11" font-family="Barlow">${String(k).padStart(2,'0')}</text>`;
-  if(selT>=selDay&&selT<=selDay+dayMs){const cp=P.reduce((a,p)=>Math.abs(p.t-selT)<Math.abs(a.t-selT)?p:a);
-    out+=`<line class="now-line" x1="${x(selT)}" x2="${x(selT)}" y1="${pt}" y2="${pt+ih}" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${x(cp.t)}" cy="${y(cp.v)}" r="6" fill="#fff" stroke="#ff5a36" stroke-width="3"/>`;}
-  /* rüzgar oku sırası: ok rüzgarın estiği yöne bakar */
-  const spot=spotOf(S.spot),R=regionOf(spot),stepH=W<420?3:2;
-  for(let k=stepH/2;k<24;k+=stepH){const t=selDay+k*3600e3,wx=wxAt(R,t);if(!wx)continue;
-    const cx=x(t),cy=H-15,on=angDiff(wx.wd,spot.f??200)<60,col=wx.ws>=25?'#ff5a36':on&&wx.ws>=10?'#ffd27a':'#cfe9e7';
-    out+=`<g transform="translate(${cx},${cy}) rotate(${wx.wd+180})"><path d="M0 -8 L4.5 4 L0 1.5 L-4.5 4Z" fill="${col}"/></g><text x="${cx+(W<420?0:9)}" y="${W<420?cy+15:cy+4}" text-anchor="${W<420?'middle':'start'}" fill="${col}" font-size="10.5" font-family="Barlow" font-weight="600">${Math.round(wx.ws)}</text>`;
-    if(wx.pr>0.05)out+=`<rect x="${cx-3}" y="${pt+ih-Math.min(30,wx.pr*6)}" width="6" height="${Math.min(30,wx.pr*6)}" fill="#8fd3ff" opacity=".6" rx="2"/>`;}
-  if(R&&wxAt(R,selDay+12*3600e3))out+=`<text x="${pl}" y="${H-28}" fill="#cfe9e7" opacity=".7" font-size="10.5" font-family="Barlow">Rüzgar km/s · sarı: meraya önden · turuncu: sert</text>`;
-  out+=`<rect x="${pl}" y="${pt}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>`;
-  s.innerHTML=out;
-}
-function pickTime(ev){const s=$('curve'),r=s.getBoundingClientRect();const fx=(ev.clientX-r.left-8)/(r.width-16);
-  selT=selDay+Math.max(0,Math.min(1,fx))*dayMs;renderHeader();renderRank();drawCurve();renderWx();drawSky();}
-$('curve').addEventListener('pointerdown',e=>{pickTime(e);$('curve').setPointerCapture(e.pointerId)});
-$('curve').addEventListener('pointermove',e=>{if(e.buttons)pickTime(e)});
+/* ============ Harita ============ */
+const map=L.map('map',{zoomControl:false,maxZoom:19,minZoom:5,attributionControl:true,tap:true,zoomSnap:.5}).setView(S.view?S.view.c:[36.745,31.47],S.view?S.view.z:11);
+map.attributionControl.setPrefix('');
+map.createPane('bathy').style.zIndex=310;map.createPane('subs').style.zIndex=320;map.createPane('labels').style.zIndex=380;map.getPane('labels').style.pointerEvents='none';
+const BASE={sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:19,attribution:'Uydu © Esri, Maxar, Earthstar Geographics'}),
+  osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})};
+const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:18,maxZoom:19,pane:'labels',opacity:.9});
+const wms=(url,layers,o)=>L.tileLayer.wms(url,Object.assign({layers,format:'image/png',transparent:true,version:'1.1.1',tileSize:512,zoomOffset:-1},o));
+const OVER={
+  bathy:{l:wms('https://ows.emodnet-bathymetry.eu/wms','emodnet:mean_multicolour',{opacity:.55,pane:'bathy',attribution:'Derinlik © EMODnet Bathymetry'}),n:'Derinlik renkleri',d:'Mavi koyulaştıkça derin'},
+  contour:{l:wms('https://ows.emodnet-bathymetry.eu/wms','emodnet:contours',{opacity:.9,pane:'bathy',attribution:'Derinlik eğrileri © EMODnet'}),n:'Derinlik eğrileri',d:'Dip basamakları, kanal ve sırtlar'},
+  subs:{l:wms('https://ows.emodnet-seabedhabitats.eu/geoserver/emodnet_view/wms','eusm2023_subs_group',{opacity:.55,pane:'subs',attribution:'Dip yapısı © EMODnet Seabed Habitats'}),n:'Dip yapısı',d:'Kaya, kum, çakıl, çamur'},
+  hab:{l:wms('https://ows.emodnet-seabedhabitats.eu/geoserver/emodnet_view/wms','eusm2023_eunis2019_group',{opacity:.5,pane:'subs',attribution:'Habitat © EMODnet Seabed Habitats'}),n:'Deniz çayırı ve habitat',d:'Posidonya çayırları, mercan resifleri'},
+  wind:{n:'Canlı rüzgar akışı',d:'Akan çizgiler rüzgarın yönü ve hızı'},
+  known:{n:'Bilinen meralar',d:'Antalya kıyısındaki 31 mera'},
+  disc:{n:'Keşfedilen meralar',d:'Haritadan otomatik: mendirek, iskele, burun, plaj'}};
+function applyBase(){for(const [k,l] of Object.entries(BASE)){if(k===S.base)l.addTo(map);else map.removeLayer(l)}if(S.base==='sat')labels.addTo(map);else map.removeLayer(labels);
+  document.querySelectorAll('#baseSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===S.base))}
+function applyLayers(){for(const [k,o] of Object.entries(OVER)){if(!o.l)continue;if(S.lay[k])o.l.addTo(map);else map.removeLayer(o.l)}
+  $('tgl').innerHTML=Object.entries(OVER).map(([k,o])=>`<div class="tg ${S.lay[k]?'on':''}" data-k="${k}" role="switch" aria-checked="${!!S.lay[k]}" tabindex="0"><div>${o.n}<small>${o.d}</small></div><span class="sw"></span></div>`).join('');
+  wind.enabled=!!S.lay.wind;wind.reset();drawMarkers()}
+$('tgl').addEventListener('click',e=>{const t=e.target.closest('.tg');if(!t)return;S.lay[t.dataset.k]=!S.lay[t.dataset.k];save();applyLayers();if(t.dataset.k==='disc'&&S.lay.disc)discover()});
+$('baseSeg').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;S.base=b.dataset.b;save();applyBase()});
+$('bLayers').addEventListener('click',()=>{$('layers').hidden=!$('layers').hidden;$('bLayers').classList.toggle('on',!$('layers').hidden)});
 
-function renderHeader(){
-  const d=new Date(selT);
-  $('dateLbl').textContent=d.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'})+' · '+hm(selT);
-  const cp=model.pts.reduce((a,p)=>Math.abs(p.t-selT)<Math.abs(a.t-selT)?p:a);
-  $('bigScore').innerHTML=`${cp.v}<sup>/100</sup>`;
-  const word=cp.v>=75?'Çok iyi':cp.v>=55?'İyi':cp.v>=35?'Orta':'Zayıf';
-  const isNow=Math.abs(selT-Date.now())<10*60e3;
-  $('verdict').innerHTML=`${isNow?'Şu an':hm(selT)+' için'} <b>${word}</b><br>${cp.sp?'En olası: '+esc(cp.sp.n):'Akşamı bekle'} · ${esc(spotOf(S.spot).n)}`;
-}
-function renderRank(){
-  const spot=spotOf(S.spot),ph=moonIllum(selT).phase,d=new Date(selT);
-  const arr=SP.map(sp=>({sp,v:score(selT,sp,spot,model.ev,ph)})).sort((a,b)=>b.v-a.v);
-  $('rankLead').textContent=`${hm(selT)} · ${spot.n} (${TYPES[spot.t]}). Eğriye dokunup saati değiştirebilirsin.`;
-  $('rank').innerHTML=arr.slice(0,6).map(({sp,v},i)=>`<div class="row"><div class="lab"><b>${fishSvg(sp)} ${esc(sp.n)}</b><span>${inBan(sp,d)?'<span class="tag ban">Av yasağı</span>':`<span class="num" style="font-size:20px">${v}</span>`}</span></div><div class="bar"><i class="${i===0?'hi':''}" style="width:${v}%"></i></div><p>${esc(sp.how)}${sp.min?` <span class="tag">min ${sp.min} cm</span>`:''}</p></div>`).join('');
-}
-function renderAstro(){
-  const ev=model.ev,il=model.il;const inD=m=>m.t>=selDay&&m.t<selDay+dayMs;
-  const maj=ev.moon.filter(m=>(m.k==='up'||m.k==='down')&&inD(m)),min=ev.moon.filter(m=>(m.k==='rise'||m.k==='set')&&inD(m));
-  /* en iyi iki pencere: 2 saat ayrık zirveler */
-  const P=model.pts.slice().sort((a,b)=>b.v-a.v),peaks=[];
-  for(const p of P){if(peaks.length>=3)break;if(peaks.every(q=>Math.abs(q.t-p.t)>2.5*3600e3))peaks.push(p);}
-  peaks.sort((a,b)=>a.t-b.t);
-  $('windows').innerHTML=peaks.map(p=>`<div class="win"><span class="tag ${p.v>=60?'hot':''}">${p.v}</span><div><b>${hm(p.t-45*60e3)} – ${hm(p.t+45*60e3)}</b><div class="note">${p.sp?esc(p.sp.n)+' için en iyi pencere':''}</div></div></div>`).join('');
-  const rows=[['Gün doğumu',hm(ev.sunrise)],['Gün batımı',hm(ev.sunset)]];
-  maj.forEach(m=>rows.push([m.k==='up'?'Büyük periyot (ay tepede)':'Büyük periyot (ay altta)',`${hm(m.t-60*60e3)}–${hm(m.t+60*60e3)}`]));
-  min.forEach(m=>rows.push([m.k==='rise'?'Küçük periyot (ay doğuşu)':'Küçük periyot (ay batışı)',`${hm(m.t-30*60e3)}–${hm(m.t+30*60e3)}`]));
-  rows.push(['Ay',`${phaseName(il)} · %${Math.round(il.f*100)}`]);
-  $('astro').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
-}
-function renderConds(){
-  $('manualOn').checked=!!S.manual;
-  $('conds').innerHTML=COND.map(c=>`<label>${c.l}</label><div class="seg" role="group" aria-label="${c.l}">${c.o.map(o=>`<button type="button" data-k="${c.k}" data-v="${o[0]}" aria-pressed="${S.cond[c.k]===o[0]}">${o[1]}</button>`).join('')}</div>`).join('');
-  const sp=spotOf(S.spot);
-  $('windyLink').href=`https://www.windy.com/${sp.lat}/${sp.lng}?waves,${sp.lat},${sp.lng},11`;
-  let w='';
-  const cc=condFor(selT,sp);
-  if(cc.w==='firtina'||cc.s==='sert'||danger(sp))w=`<div class="alert">${esc(danger(sp)?why(sp):'Sert dalga / fırtına: kayalık ve mendirek ucunda dalga insanı alır.')} Korunaklı liman içi ya da hiç. Can yeleği ve kaymaz ayakkabı.</div>`;
-  $('safety').innerHTML=w;
-}
-function recompute(){
-  const spot=spotOf(S.spot);model=dayModel(selDay,spot);
-  renderChips();renderHeader();drawCurve();renderRank();renderAstro();renderConds();renderWx();drawSky();renderNear();
-}
-const lblOf=(k,v)=>COND.find(x=>x.k===k).o.find(o=>o[0]===v)?.[1]||'—';
-function renderWx(){
-  const spot=spotOf(S.spot),c=condFor(selT,spot),x=c.x;
-  if(!x){
-    $('wxLine').innerHTML=S.manual?'<span>Elle girilen koşullar kullanılıyor</span>':'<span>Tahmin yok · ay ve saat hesabı</span>';
-    $('wxCard').innerHTML=`<p class="note">${S.manual?'Otomatik tahmin kapalı; aşağıda girdiğin koşullar kullanılıyor.':'Bu saat için tahmin verisi yok (tahmin yaklaşık 7 gün ileriyi kapsar).'}</p>`;return}
-  const x3=wxAt(c.R,selT-3*3600e3)||x,arrow={dus:'↘ düşüyor',sabit:'→ sabit',yuk:'↗ yükseliyor'}[c.p];
-  const wn=WIND[c.d][0].split(' ')[0];
-  $('wxLine').innerHTML=`${x.est?'<span>≈ geçmiş saat, tahmini</span>':''}<span>${esc(wn)} ${Math.round(x.ws)} km/s</span>${x.est?'':`<span>${Math.round(x.temp)}°C</span>`}<span>${Math.round(x.p)} hPa ${arrow.split(' ')[0]}</span>${x.wave!=null?`<span>Dalga ${x.wave.toFixed(1).replace('.',',')} m</span>`:''}${x.sst!=null?`<span>Deniz ${Math.round(x.sst)}°C</span>`:`<span>Bulut %${Math.round(x.cc)}</span>`}`;
-  const upd=c.R.upd?new Date(c.R.upd):null,ago=upd?Math.round((Date.now()-upd)/3600e3):null;
-  $('wxCard').innerHTML=`<div class="wxg">
-   <div><small>Rüzgar</small><b>${esc(wn)} ${Math.round(x.ws)}</b><small>km/s · ${esc(lblOf('w',c.w).split(' (')[0])}</small></div>
-   <div><small>Bu merada deniz</small><b>${esc(lblOf('s',c.s))}</b><small>${x.wave!=null?'dalga '+x.wave.toFixed(1).replace('.',',')+' m · ':''}${esc({on:'rüzgar önden',off:'rüzgar arkadan',side:'rüzgar yandan'}[windRel(spot,c)]||'')}</small></div>
-   <div><small>Basınç</small><b>${Math.round(x.p)}</b><small>hPa ${arrow}</small></div>
-   <div><small>Su</small><b>${esc(lblOf('c',c.c))}</b><small>24 saatte ${x.pr24.toFixed(1).replace('.',',')} mm yağış</small></div>
-   <div><small>${x.sst!=null?'Deniz suyu':'Hava'}</small><b>${x.sst!=null?Math.round(x.sst)+'°C':Math.round(x.temp)+'°C'}</b><small>${x.sst!=null?'hava '+Math.round(x.temp)+'°C · ':''}bulut %${Math.round(x.cc)}</small></div>
-   <div><small>Bölge</small><b style="font-size:19px">${esc(c.R.n)}</b><small>${ago!=null?(ago<1?'az önce':ago+' saat önce')+' güncellendi':''}</small></div></div>
-   <p class="note" style="margin-top:10px">${esc(why(spot,c))} Tahmin: ${esc(c.R.src||'MET Norway')}, arka planda düzenli yenilenir.</p>`;
-}
-/* ---------- Gökyüzü ve deniz sahnesi ---------- */
-const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,f)=>'#'+hx(a).map((v,i)=>Math.round(v+(hx(b)[i]-v)*f).toString(16).padStart(2,'0')).join('');
-const SKY=[[-18,'#051520','#0b2c3b'],[-8,'#0e2740','#6b4566'],[-1,'#27476a','#f08a5d'],[6,'#2f6f8f','#f3b27a'],[18,'#1d6f87','#7cc4cc'],[60,'#16677f','#8fd0d6']];
-function skyAt(a){a=Math.max(-18,Math.min(60,a));let i=0;while(i<SKY.length-2&&SKY[i+1][0]<a)i++;const A=SKY[i],B=SKY[i+1],f=(a-A[0])/(B[0]-A[0]);return[mix(A[1],B[1],f),mix(A[2],B[2],f)]}
-function drawSky(){
-  const svg=$('sky');if(!svg||!model)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
-  const spot=spotOf(S.spot),c=condFor(selT,spot),x=c.x||{ws:8,wd:200,cc:20};
-  const sun=bodyPos(selT,spot.lat,spot.lng,false),mo=bodyPos(selT,spot.lat,spot.lng,true),il=moonIllum(selT);
-  const [top,bot]=skyAt(sun.alt),hz=H-66,dark=Math.max(0,Math.min(1,(-sun.alt-4)/8)),cc=x.cc/100;
-  const px=az=>W/2+Math.max(-1,Math.min(1,az/100))*(W/2-40),py=al=>hz-Math.max(-8,al)/70*(hz-30);
-  let o=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient>
-  <radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset=".35" stop-color="#ffd27a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
-  <radialGradient id="mglow"><stop offset="0" stop-color="#f4f1e4" stop-opacity=".5"/><stop offset="1" stop-color="#f4f1e4" stop-opacity="0"/></radialGradient>
-  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix('#17677a',bot,.25)}"/><stop offset="1" stop-color="var(--sea)" style="stop-color:var(--sea)"/></linearGradient>
-  <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter></defs>
-  <rect width="${W}" height="${H}" fill="url(#sk)"/>`;
-  /* yıldızlar */
-  if(dark>0){let r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280;for(let i=0;i<70;i++){const sx=rnd()*W,sy=rnd()*hz*.92,sz=rnd()*1.3+.3;o+=`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sz.toFixed(2)}" fill="#fff" opacity="${(dark*(1-cc)*(.35+rnd()*.65)).toFixed(2)}"/>`}}
-  /* güneş */
-  if(sun.alt>-6){const sx=px(sun.az),sy=py(sun.alt);o+=`<circle cx="${sx}" cy="${sy}" r="70" fill="url(#glow)" opacity="${(1-cc*.6).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="17" fill="#fff1c9" opacity="${(1-cc*.5).toFixed(2)}"/>`}
-  /* ay */
-  if(mo.alt>-4){const mx=px(mo.az),my=py(mo.alt),r=13,f=il.f,wax=il.phase<.5,rx=Math.abs(1-2*f)*r;
-    const pth=wax?`M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx} ${r} 0 0 ${f<.5?0:1} 0 ${-r}Z`:`M0 ${-r}A${r} ${r} 0 0 0 0 ${r}A${rx} ${r} 0 0 ${f<.5?1:0} 0 ${-r}Z`;
-    o+=`<g transform="translate(${mx},${my})" opacity="${(.55+.45*dark)*(1-cc*.5)}"><circle r="${36}" fill="url(#mglow)" opacity="${f}"/><circle r="${r}" fill="#ffffff" opacity=".12"/><path d="${pth}" fill="#f4f1e4"/></g>`}
-  /* bulutlar */
-  const nc=Math.round(cc*7);for(let i=0;i<nc;i++){const cx=((i*0.37+0.11)%1)*W,cy=hz*(.12+((i*0.53)%1)*.45),w=90+((i*71)%60);
-    o+=`<g filter="url(#blur)" opacity="${(.25+cc*.4).toFixed(2)}"><ellipse cx="${cx}" cy="${cy}" rx="${w}" ry="${w*.28}" fill="${dark>.5?'#3c5563':'#ffffff'}"/><ellipse cx="${cx+w*.4}" cy="${cy-8}" rx="${w*.6}" ry="${w*.25}" fill="${dark>.5?'#3c5563':'#ffffff'}"/></g>`}
-  /* rüzgar çizgileri: rüzgarın doğu-batı bileşenine göre akar */
-  const ew=-Math.sin(x.wd*rad),spd=Math.max(1.6,9-x.ws/5);
-  if(x.ws>=6)for(let i=0;i<Math.min(9,2+x.ws/4);i++){const sy=hz*(.2+((i*0.41)%1)*.65),len=30+x.ws*1.6;
-    o+=`<line class="streak" x1="0" y1="${sy}" x2="${len}" y2="${sy}" stroke="#fff" stroke-opacity="${.14+Math.min(.25,x.ws/150)}" stroke-width="1.4" stroke-linecap="round" style="--sp:${(spd+(i%3)).toFixed(1)}s;--from:${ew>0?-len:W}px;--to:${ew>0?W:-len}px;animation-delay:-${i*0.7}s"/>`}
-  /* dalgalar: genlik meradaki deniz durumuna göre */
-  const A={carsaf:2,hafif:5,kopuk:9,sert:14}[c.s]||5,cols=[mix('#2a8a9c',bot,.2),'#15606f','var(--sea)'];
-  [[0,.9,'wave1',150],[1,1,'wave2',210],[2,1.15,'wave3',120]].forEach(([k,amp,cls,per],j)=>{
-    const y0=hz+j*(H-hz)*.32,a=A*amp*(1-j*.15);let d=`M0 ${H}L0 ${y0}`;for(let xx=0;xx<=W*2+per;xx+=per/2)d+=`Q${xx+per/4} ${y0-(((xx/(per/2))%2)?-a:a)} ${xx+per/2} ${y0}`;d+=`L${W*2+per} ${H}Z`;
-    o+=`<path class="${cls}" style="--per:-${per*2}px${j===2?';fill:var(--sea)':''}" d="${d}" ${j===2?'':`fill="${cols[j]}"`} opacity="${j===2?1:.9}"/>`;
-    if(j===0&&(c.s==='kopuk'||c.s==='sert'))for(let xx=per*.25;xx<W*2;xx+=per)o+=`<path class="${cls}" style="--per:-${per*2}px" d="M${xx} ${y0-a+1}q8 -4 16 0" stroke="#fff" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  });
-  /* yansıma */
-  const ref=sun.alt>-4?[px(sun.az),'#ffd9a0',(1-cc*.6)*.55]:mo.alt>0?[px(mo.az),'#f4f1e4',il.f*.4*(1-cc*.6)]:null;
-  if(ref)for(let i=0;i<6;i++){const yy=hz+8+i*((H-hz-10)/6),w=26-i*3+((i*7)%5);o+=`<rect x="${ref[0]-w/2}" y="${yy}" width="${w}" height="2.2" rx="1" fill="${ref[1]}" opacity="${(ref[2]*(1-i/7)).toFixed(2)}"/>`}
-  svg.innerHTML=o;
-}
-new ResizeObserver(()=>drawSky()).observe($('scene'));
-function fishSvg(sp){const col={levrek:'#9fb6bf',cipura:'#d9c27a',sargoz:'#b7c0c6',karagoz:'#8f9aa3',lufer:'#5f8fae',akya:'#c7cdb0',kefal:'#a3aeb5',mirmir:'#cbb79a',istavrit:'#7fa7c4',barakuda:'#8aa1a8',kaya:'#9c8a72'}[sp.id]||'#9fb6bf';
-  return`<svg class="fish" viewBox="0 0 30 20" aria-hidden="true"><path d="M2 10C6 3 16 2.5 21 10C16 17.5 6 17 2 10Z" fill="${col}"/><path d="M20 10L28 4.5L26.5 10L28 15.5Z" fill="${col}"/><path d="M9 4.6Q12 1.5 15 4.2" fill="${col}" stroke="${col}"/><circle cx="6.3" cy="9" r="1.3" fill="#0c2a31"/><path d="M5 12.2Q10 13.6 16 12" stroke="#0c2a31" stroke-opacity=".25" fill="none"/></svg>`}
-$('spotChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;S.spot=b.dataset.id;saveLocal();recompute();renderDays();});
-$('days').addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;
-  const nd=+b.dataset.d;const hrs=selT-selDay;selDay=nd;selT=nd+(nd===today0?Date.now()-today0:hrs);recompute();renderDays();});
-$('conds').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;S.cond[b.dataset.k]=b.dataset.v;S.manual=true;saveLocal();recompute();renderDays();});
-$('manualOn').addEventListener('change',e=>{S.manual=e.target.checked;saveLocal();recompute();renderDays();});
+/* ============ Zaman ============ */
+const T0=Math.floor(Date.now()/9e5)*9e5;let selT=Date.now();
+function tLabel(){const n=Math.abs(selT-Date.now())<20*60e3;$('tLbl').textContent=n?'Şimdi':`${dayName(selT)} ${hm(selT)}`;$('when').textContent=n?`Şimdi · ${hm(Date.now())}`:`${new Date(selT).toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'short'})} ${hm(selT)}`}
+let tDeb;$('tRange').addEventListener('input',e=>{selT=T0+(+e.target.value)*9e5;if(+e.target.value===0)selT=Date.now();tLabel();clearTimeout(tDeb);tDeb=setTimeout(refreshAll,120)});
+$('tNow').addEventListener('click',()=>setTime(Date.now()));
+function setTime(t){selT=t;$('tRange').value=Math.round(clamp((t-T0)/9e5,0,288));tLabel();refreshAll()}
 
-/* ---------- Meralar ---------- */
-let editSpot=null;
-function renderSpots(){
-  $('spotList').innerHTML=S.spots.map(s=>`<div class="entry"><div><b>${esc(s.n)}</b><div class="meta">${TYPES[s.t]||''} · ${(+s.lat).toFixed(3)}, ${(+s.lng).toFixed(3)}</div></div><div style="display:flex;gap:6px"><button class="btn" data-ed="${esc(s.id)}" type="button">Düzenle</button>${S.spots.length>1?`<button class="btn ghost" data-del="${esc(s.id)}" type="button" aria-label="Sil">Sil</button>`:''}</div></div>`).join('');
-  $('cSpot').innerHTML=S.spots.map(s=>`<option value="${esc(s.id)}">${esc(s.n)}</option>`).join('');$('cSpot').value=S.spot;
-}
-$('spotList').addEventListener('click',e=>{
-  const ed=e.target.closest('[data-ed]'),del=e.target.closest('[data-del]');
-  if(ed){const s=spotOf(ed.dataset.ed);editSpot=s.id;$('sName').value=s.n;$('sType').value=s.t;$('sFace').value=String(s.f??225);location.hash='yakin';$('sLat').value=s.lat;$('sLng').value=s.lng;$('spotFormTitle').textContent='Merayı düzenle';$('sCancel').hidden=false;$('sName').focus();}
-  if(del){const id=del.dataset.del;if(del.dataset.sure){S.spots=S.spots.filter(s=>s.id!==id);if(S.spot===id)S.spot=S.spots[0].id;persistSpots();renderSpots();recompute();renderDays();}else{del.dataset.sure=1;del.textContent='Emin misin?';}}
-});
-$('sCancel').addEventListener('click',()=>{editSpot=null;$('spotForm').reset();$('spotFormTitle').textContent='Yeni mera ekle';$('sCancel').hidden=true});
-$('spotForm').addEventListener('submit',e=>{e.preventDefault();
-  const lat=parseFloat(String($('sLat').value).replace(',','.')),lng=parseFloat(String($('sLng').value).replace(',','.'));
-  if(!(lat>30&&lat<45&&lng>20&&lng<46)){$('sLat').setCustomValidity('Türkiye kıyısında bir konum gir');$('sLat').reportValidity();$('sLat').setCustomValidity('');return}
-  const prev=editSpot?spotOf(editSpot):null;const o={id:editSpot||('m'+Date.now().toString(36)),n:$('sName').value.trim(),t:$('sType').value,lat,lng,f:+$('sFace').value,q:prev&&prev.n===$('sName').value.trim()?prev.q:undefined};
-  if(editSpot)S.spots=S.spots.map(s=>s.id===editSpot?o:s);else S.spots.push(o);
-  S.spot=o.id;editSpot=null;$('spotForm').reset();$('sCancel').hidden=true;$('spotFormTitle').textContent='Yeni mera ekle';
-  persistSpots();renderSpots();recompute();renderDays();
-});
+/* ============ Rüzgar pusulası ============ */
+function drawCompass(){
+  const ctr=map.getCenter(),x=nearestWx(ctr.lat,ctr.lng,selT);const sv=$('compass');
+  let o='<circle r="27" fill="#ffffff10" stroke="#ffffff30"/>';
+  for(let i=0;i<8;i++){const a=i*45*rad;o+=`<line x1="${Math.sin(a)*22}" y1="${-Math.cos(a)*22}" x2="${Math.sin(a)*26}" y2="${-Math.cos(a)*26}" stroke="#ffffff70" stroke-width="${i%2?1:2}"/>`}
+  o+='<text y="-14" text-anchor="middle" font-size="8" fill="#fff" font-weight="700" font-family="Barlow">K</text>';
+  if(x){const col=x.ws>=40?'#ff4d3a':x.ws>=25?'#ff8a3a':x.ws>=12?'#ffc861':'#bfeee8';
+    o+=`<g transform="rotate(${x.wd+180})"><path d="M0 -24 L7 -6 L2 -8 L2 20 L-2 20 L-2 -8 L-7 -6Z" fill="${col}" stroke="#00000055" stroke-width=".8"/></g>`;
+    const wn=windName(x.wd);$('wTxt').textContent=`${wn[0]} ${Math.round(x.ws)} km/s`;$('wSub').textContent=`esinti ${Math.round(x.gust??x.ws)} · ${x.ws<10?'hafif':x.ws<25?'orta':x.ws<40?'sert':'fırtına'}`;
+    $('wWave').textContent=x.wave!=null?`dalga ${x.wave.toFixed(1)} m${x.sst!=null?' · su '+Math.round(x.sst)+'°C':''}`:''}
+  sv.innerHTML=o}
 
-/* ---------- Yakınımda: konuma göre mera önerisi ---------- */
-let radiusKm=40,typeF='all',showAll=false,NM=null;
-const km=(a,b)=>{const dx=(b.lng-a.lng)*Math.cos(rad*a.lat)*111.32,dy=(b.lat-a.lat)*110.57;return{d:Math.hypot(dx,dy),dx,dy}};
-const mapsDir=s=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(s.q||(s.lat+','+s.lng));
-function allSpots(){const m=new Map();MERA.forEach(s=>m.set(s.id,s));S.spots.forEach(s=>{if(!m.has(s.id))m.set(s.id,Object.assign({a:'Kendi meran'},s))});return[...m.values()]}
-function nearModel(){
-  const ev=model.ev,ph=moonIllum(selT).phase,mine=new Set(S.spots.map(s=>s.id));
-  const start=selDay===today0?Math.max(selDay,Date.now()-30*60e3):selDay;
-  const ts=[];for(let t=Math.ceil(start/(30*60e3))*30*60e3;t<=selDay+dayMs;t+=30*60e3)ts.push([t,moonIllum(t).phase]);
-  return allSpots().map(s=>{
-    const k=km(S.loc,s);let now=0,nowSp=null;const c0=condFor(selT,s);
-    for(const sp of SP){const v=score(selT,sp,s,ev,ph,c0);if(v>now){now=v;nowSp=sp}}
-    let pk={v:-1,t:null,sp:null};
-    for(const [t,p2] of ts){const c=condFor(t,s);for(const sp of SP){const v=score(t,sp,s,ev,p2,c);if(v>pk.v)pk={v,t,sp}}}
-    const dz=danger(s);
-    return{s,k,now,nowSp,pk,min:Math.round(k.d*1.35/45*60+3),dz,mine:mine.has(s.id),rank:(dz?-60:0)+now*.6+Math.max(0,pk.v)*.4-Math.max(0,k.d-3)*.45};
-  });
-}
-const inR=n=>n.k.d<=radiusKm&&(typeF==='all'||n.s.t===typeF);
-function renderNear(){
-  if(!model)return;NM=nearModel();
-  $('locName').textContent=S.loc.n;
-  $('towns').innerHTML=TOWNS.map(t=>`<button type="button" data-town="${esc(t[0])}" aria-pressed="${S.loc.n===t[0]}">${esc(t[0])}</button>`).join('');
-  $('radius').innerHTML=[[15,'15 km'],[40,'40 km'],[100,'100 km'],[9999,'Tümü']].map(r=>`<button type="button" data-r="${r[0]}" aria-pressed="${radiusKm===r[0]}">${r[1]}</button>`).join('');
-  $('typeF').innerHTML=[['all','Hepsi']].concat(Object.entries(TYPES)).map(t=>`<button type="button" data-t="${t[0]}" aria-pressed="${typeF===t[0]}">${esc(t[1])}</button>`).join('');
-  const L=NM.filter(inR).sort((a,b)=>b.rank-a.rank),shown=showAll?L:L.slice(0,6);
-  const isNow=Math.abs(selT-Date.now())<20*60e3;
-  $('nearTitle').textContent=isNow?'Şimdi gitmeye değer':hm(selT)+' için en iyiler';
-  $('nearList').innerHTML=shown.length?shown.map(n=>`<div class="entry"><div><b>${esc(n.s.n)}</b> <span class="tag">${TYPES[n.s.t]}</span>${n.dz?' <span class="tag ban">Tehlikeli</span>':''}${n.s.id===S.spot?' <span class="tag ok">Seçili</span>':''}
-    <div class="meta">${esc(n.s.a||'')} · ${n.k.d<1?'<1':n.k.d.toFixed(n.k.d<10?1:0)} km · motorla ~${n.min} dk</div>
-    <div class="meta">${esc(why(n.s))}</div>
-    ${n.pk.t?`<div class="meta"><b>En iyi:</b> ${hm(n.pk.t-45*60e3)}–${hm(n.pk.t+45*60e3)} · ${esc(n.pk.sp.n)} ${n.pk.v}</div>`:''}
-    ${n.s.note?`<div class="meta">${esc(n.s.note)}</div>`:''}
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn" type="button" data-pick="${esc(n.s.id)}">${n.mine?'Seç':'Seç ve ekle'}</button><a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="${mapsDir(n.s)}" target="_blank" rel="noopener">Yol tarifi</a></div></div>
-    <div style="text-align:right"><span class="num" style="font-size:34px;color:${n.now>=65?'var(--acc2)':'inherit'}">${n.now}</span><div class="note">${esc(n.nowSp?n.nowSp.n:'')}</div></div></div>`).join(''):'<p class="note">Bu çapta mera yok — çapı büyüt.</p>';
-  $('moreBtn').hidden=L.length<=6;$('moreBtn').textContent=showAll?'Daha az göster':`Hepsini göster (${L.length})`;
-  const best=NM.filter(n=>n.k.d<=40&&!n.dz).sort((a,b)=>b.rank-a.rank)[0];
-  $('nearTeaser').innerHTML=best?`<div><span class="note">${isNow?'Yakınında şu an en iyisi':'Bu saat için yakınında en iyisi'}</span><div style="font-weight:600;font-size:18px">${esc(best.s.n)}</div><div class="note">${best.k.d.toFixed(1)} km · ${esc(why(best.s))}</div></div><span class="num" style="font-size:40px;color:var(--acc2)">${best.now}</span>`:'';
-  drawRadar();
-}
-function drawRadar(){
-  const s=$('radar');if(!s||!NM)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
-  const cx=W/2,cy=H/2,R=Math.min(W,H)/2-14;
-  const pts=NM.filter(inR);
-  const maxD=radiusKm>500?Math.max(5,...pts.map(n=>n.k.d))*1.05:radiusKm;
-  const pos=n=>{const r=R*Math.sqrt(Math.min(n.k.d,maxD)/maxD);const a=Math.hypot(n.k.dx,n.k.dy)||1;return[cx+r*n.k.dx/a,cy-r*n.k.dy/a]};
-  let o=`<circle cx="${cx}" cy="${cy}" r="${R}" style="fill:var(--sea)"/>`;
-  for(const f of[.25,.5,1]){const r=R*Math.sqrt(f);o+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#fff" stroke-opacity=".14"/><text x="${cx+4}" y="${cy-r+13}" fill="#cfe9e7" font-size="11" font-family="Barlow">${Math.round(maxD*f)} km</text>`}
-  o+=`<line x1="${cx}" y1="${cy-R}" x2="${cx}" y2="${cy+R}" stroke="#fff" stroke-opacity=".08"/><line x1="${cx-R}" y1="${cy}" x2="${cx+R}" y2="${cy}" stroke="#fff" stroke-opacity=".08"/>`;
-  o+=`<text x="${cx}" y="${cy-R-2}" text-anchor="middle" fill="currentColor" font-size="12" font-weight="700" font-family="Barlow" dy="-1">K</text>`;
-  const placed=[],top=new Set();for(const n of pts.slice().sort((a,b)=>b.rank-a.rank)){if(top.size>=(W<420?4:6))break;const [x,y]=pos(n);if(placed.every(([a,b])=>Math.abs(a-x)>70||Math.abs(b-y)>22)){placed.push([x,y]);top.add(n.s.id)}}
-  pts.sort((a,b)=>a.now-b.now).forEach(n=>{const [x,y]=pos(n);const c=n.dz?'#c62f1c':n.now>=65?'#ff5a36':n.now>=45?'#4fa3a5':'#2d5a63';
-    o+=`<g data-id="${esc(n.s.id)}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${n.s.id===S.spot?17:14}" fill="${c}" stroke="#fff" stroke-width="${n.s.id===S.spot?3:1.2}"/><text x="${x}" y="${y+4.5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="700" font-family="Barlow">${n.now}</text>${top.has(n.s.id)?`<text x="${x}" y="${y+30}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="600" font-family="Barlow" stroke="#0a3340" stroke-width="3" paint-order="stroke">${esc(n.s.n.split(/[ (\/]/).slice(0,2).join(' '))}</text>`:''}</g>`});
-  o+=`<circle cx="${cx}" cy="${cy}" r="7" fill="#fff"/><circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="#fff" stroke-opacity=".5" class="now-line"/>`;
-  s.innerHTML=o;
-}
-new ResizeObserver(()=>drawRadar()).observe($('radarFig'));
-function pickSpot(id){
-  const m=allSpots().find(s=>s.id===id);if(!m)return;
-  if(!S.spots.find(s=>s.id===id))S.spots.push({id:m.id,n:m.n,t:m.t,lat:m.lat,lng:m.lng,f:m.f,q:m.q});
-  S.spot=id;persistSpots();renderSpots();recompute();renderDays();
-}
-$('radar').addEventListener('click',e=>{const g=e.target.closest('g[data-id]');if(g){pickSpot(g.dataset.id);const el=document.querySelector(`[data-pick="${CSS.escape(g.dataset.id)}"]`);if(el)el.scrollIntoView({block:'center',behavior:'smooth'})}});
-$('nearList').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;pickSpot(b.dataset.pick);location.hash='bugun'});
-$('towns').addEventListener('click',e=>{const b=e.target.closest('[data-town]');if(!b)return;const t=TOWNS.find(x=>x[0]===b.dataset.town);setLoc(t[0],t[1],t[2])});
-$('radius').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;radiusKm=+b.dataset.r;renderNear()});
-$('typeF').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;typeF=b.dataset.t;renderNear()});
-$('moreBtn').addEventListener('click',()=>{showAll=!showAll;renderNear()});
-function setLoc(n,lat,lng,auto){S.loc={n,lat:+lat,lng:+lng,auto:!!auto};saveLocal();$('gpsMsg').textContent='';renderNear()}
-$('gpsBtn').addEventListener('click',()=>{
-  const fail=()=>{$('gpsMsg').textContent='Bu ekran konum izni alamıyor. İlçeni seç ya da Google Haritalar\'da bulunduğun yere basılı tut, çıkan sayıları aşağı yapıştır.'};
-  if(!navigator.geolocation)return fail();
-  $('gpsMsg').textContent='Konum aranıyor…';
-  try{navigator.geolocation.getCurrentPosition(p=>setLoc('Bulunduğun yer',p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4),true),fail,{timeout:8000,maximumAge:300000})}catch(_){fail()}
-});
-$('locForm').addEventListener('submit',e=>{e.preventDefault();
-  const m=$('locIn').value.match(/(-?\d{1,2}[.,]\d+)\s*[, ]\s*(-?\d{1,3}[.,]\d+)/);
-  const lat=m&&parseFloat(m[1].replace(',','.')),lng=m&&parseFloat(m[2].replace(',','.'));
-  if(!m||!(lat>30&&lat<45&&lng>20&&lng<46)){$('gpsMsg').textContent='Koordinat bulamadım. Haritada noktaya basılı tut; üstte çıkan "36.78, 31.44" gibi sayıları yapıştır. (Kısa paylaşım linklerinde koordinat olmaz.)';return}
-  setLoc('Seçtiğin nokta',lat,lng);$('locIn').value='';
-});
+/* ============ Canlı rüzgar akışı (parçacıklar) ============ */
+const wind={enabled:true,grid:null,cv:null,ctx:null,P:[],field:null,cell:22,W:0,H:0,dpr:1,moving:false,raf:0,
+  init(){this.cv=document.createElement('canvas');this.cv.id='windCv';map.getContainer().appendChild(this.cv);this.ctx=this.cv.getContext('2d');
+    map.on('movestart zoomstart',()=>{this.moving=true;this.clear()});map.on('moveend zoomend',()=>{this.moving=false;this.reset();this.loadGrid()});
+    addEventListener('resize',()=>this.reset());this.reset();this.loop()},
+  clear(){if(this.ctx)this.ctx.clearRect(0,0,this.cv.width,this.cv.height)},
+  reset(){const s=map.getSize();this.dpr=Math.min(2,devicePixelRatio||1);this.W=s.x;this.H=s.y;this.cv.width=s.x*this.dpr;this.cv.height=s.y*this.dpr;this.cv.style.width=s.x+'px';this.cv.style.height=s.y+'px';this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);this.buildField();
+    const n=Math.round(clamp(s.x*s.y/420,250,900));this.P=Array.from({length:n},()=>this.spawn({}))},
+  spawn(p){p.x=Math.random()*this.W;p.y=Math.random()*this.H;p.age=Math.random()*80|0;p.max=60+Math.random()*90;return p},
+  async loadGrid(){
+    const b=map.getBounds().pad(.25);let s=b.getSouth(),n=b.getNorth(),w=b.getWest(),e=b.getEast();
+    const mlat=(s+n)/2,mlng=(w+e)/2;if(n-s<.4){s=mlat-.2;n=mlat+.2}if(e-w<.5){w=mlng-.25;e=mlng+.25}
+    const key=[s,n,w,e].map(v=>v.toFixed(1)).join(',');if(this.grid&&this.grid.key===key)return;
+    const nx=6,ny=6,la=[],lo=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){la.push((s+(n-s)*j/(ny-1)).toFixed(3));lo.push((w+(e-w)*i/(nx-1)).toFixed(3))}
+    try{let r=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&hourly=wind_speed_10m,wind_direction_10m&past_days=1&forecast_days=4&timeformat=unixtime&timezone=GMT`);if(!Array.isArray(r))r=[r];
+      this.grid={key,s,n,w,e,nx,ny,t0:r[0].hourly.time[0]*1000,nt:r[0].hourly.time.length,ws:r.map(x=>x.hourly.wind_speed_10m),wd:r.map(x=>x.hourly.wind_direction_10m)};this.buildField()}catch(_){}},
+  uvAt(lat,lng,ti,tf){
+    const G=this.grid;if(!G){const x=nearestWx(lat,lng,selT);if(!x)return[0,0];const a=x.wd*rad;return[-x.ws*Math.sin(a),x.ws*Math.cos(a)]}
+    const fx=clamp((lng-G.w)/(G.e-G.w)*(G.nx-1),0,G.nx-1.001),fy=clamp((lat-G.s)/(G.n-G.s)*(G.ny-1),0,G.ny-1.001),i=Math.floor(fx),j=Math.floor(fy),ax=fx-i,ay=fy-j;
+    const uv=k=>{const ws=(G.ws[k][ti]??0)*(1-tf)+(G.ws[k][Math.min(G.nt-1,ti+1)]??0)*tf,a=(G.wd[k][ti]??0)*rad;return[-ws*Math.sin(a),ws*Math.cos(a)]};
+    const q=[uv(j*G.nx+i),uv(j*G.nx+i+1),uv((j+1)*G.nx+i),uv((j+1)*G.nx+i+1)];
+    return[0,1].map(c=>q[0][c]*(1-ax)*(1-ay)+q[1][c]*ax*(1-ay)+q[2][c]*(1-ax)*ay+q[3][c]*ax*ay)},
+  buildField(){
+    if(!this.W)return;const c=this.cell,nx=Math.ceil(this.W/c)+1,ny=Math.ceil(this.H/c)+1,F=new Float32Array(nx*ny*2);const G=this.grid;
+    let ti=0,tf=0;if(G){const fi=clamp((selT-G.t0)/H1,0,G.nt-1);ti=Math.floor(fi);tf=fi-ti}
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const ll=map.containerPointToLatLng([i*c,j*c]);const [u,v]=this.uvAt(ll.lat,ll.lng,ti,tf);F[(j*nx+i)*2]=u;F[(j*nx+i)*2+1]=v}
+    this.field={F,nx,ny}},
+  loop(){
+    const step=()=>{this.raf=requestAnimationFrame(step);if(!this.enabled||this.moving||!this.field||document.hidden){if(!this.enabled)this.clear();return}
+      const ctx=this.ctx,{F,nx}=this.field,c=this.cell;
+      ctx.globalCompositeOperation='destination-in';ctx.fillStyle='rgba(0,0,0,.92)';ctx.fillRect(0,0,this.W,this.H);ctx.globalCompositeOperation='source-over';ctx.lineWidth=1.6;ctx.lineCap='round';
+      for(const p of this.P){const i=Math.round(p.x/c),j=Math.round(p.y/c),k=(j*nx+i)*2;const u=F[k]||0,v=F[k+1]||0,sp=Math.hypot(u,v);
+        const nxp=p.x+u*.055,nyp=p.y-v*.055;
+        ctx.strokeStyle=sp>=40?'rgba(255,77,58,.9)':sp>=25?'rgba(255,138,58,.85)':sp>=12?'rgba(255,214,120,.8)':'rgba(220,250,245,.7)';
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(nxp,nyp);ctx.stroke();p.x=nxp;p.y=nyp;
+        if(++p.age>p.max||p.x<0||p.y<0||p.x>this.W||p.y>this.H||sp<.3)this.spawn(p),p.age=0}};
+    step()}};
 
-/* ---------- Türler ---------- */
-function renderSpecies(){
-  const cm=new Date().getMonth();
-  $('species').innerHTML=SP.map(sp=>`<article class="card"><h3><span>${fishSvg(sp)} ${esc(sp.n)}</span> ${sp.min?`<span class="tag">min ${sp.min} cm</span>`:'<span class="tag">boy sınırı yok</span>'}</h3>
-  <div class="note"><i>${esc(sp.lat)}</i> · limit: ${sp.lim==='kg'?'toplam 5 kg içinde':esc(sp.lim)}${sp.ban?' · <b>15 Nisan–15 Mayıs av yasağı</b>':''}</div>
-  <div class="months">${sp.m.map((v,i)=>`<i class="${i===cm?'now':''}" style="opacity:${(.15+.85*v).toFixed(2)}" title="${MON[i]}"></i>`).join('')}</div>
-  <div class="ml">${MON.map(m=>`<span>${m[0]}</span>`).join('')}</div>
-  <p style="margin:10px 0 4px">${esc(sp.how)}</p>
-  <div class="note">En iyi mera: ${Object.entries(sp.h).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>TYPES[x[0]]).join(', ')} · ${sp.night>=sp.day?'gece/alacakaranlık':'gündüz'}</div></article>`).join('');
-}
+/* ============ İşaretler ============ */
+const markers=new Map();let meMarker=null,meAcc=null;
+function pinHTML(s,r){const cls=['pin',s.src==='disc'?'disc':'',s.src==='mine'?'mine':'',s.id===S.sel?'sel':'',r.v>=70&&!r.danger?'hot':''].join(' ');
+  return`<div class="${cls}"><div class="b" style="background:${r.danger?'#7a2b22':colOf(r.v)}"><b>${r.danger?'!':r.v}</b></div><div class="lb">${esc(s.n)}</div></div>`}
+function drawMarkers(){
+  const want=new Set();const z=map.getZoom();map.getContainer().classList.toggle('showlb',z>=13);
+  for(const s of allSpots()){if(s.src==='known'&&!S.lay.known&&s.id!==S.sel)continue;if(s.src==='disc'&&(!S.lay.disc||z<11))continue;
+    want.add(s.id);const r=spotScore(s,selT),html=pinHTML(s,r);let m=markers.get(s.id);
+    if(!m){m=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html,iconSize:[40,40],iconAnchor:[20,20]}),zIndexOffset:s.src==='disc'?0:500});m._h=html;m.on('click',()=>selectSpot(s.id,true));m.addTo(map);markers.set(s.id,m)}
+    else if(m._h!==html){m.setIcon(L.divIcon({className:'',html,iconSize:[40,40],iconAnchor:[20,20]}));m._h=html}
+    m.setZIndexOffset(s.id===S.sel?2000:s.src==='disc'?0:500)}
+  for(const [id,m] of markers)if(!want.has(id)){map.removeLayer(m);markers.delete(id)}}
 
-/* ---------- Defter ---------- */
-$('cSp').innerHTML=SP.map(s=>`<option value="${s.id}">${esc(s.n)}</option>`).join('')+'<option value="diger">Diğer</option>';
-const localDT=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
-$('cTime').value=localDT(Date.now());
+/* ============ Yeni mera keşfi (OpenStreetMap) ============ */
+const discDone=new Set();let discT;
+async function discover(){
+  if(!S.lay.disc||map.getZoom()<11)return;const b=map.getBounds();const key=[b.getSouth(),b.getWest()].map(v=>(Math.floor(v*20)/20).toFixed(2)).join(',')+'|'+Math.round(map.getZoom());
+  if(discDone.has(key))return;discDone.add(key);
+  const bb=`${b.getSouth().toFixed(4)},${b.getWest().toFixed(4)},${b.getNorth().toFixed(4)},${b.getEast().toFixed(4)}`;
+  const q=`[out:json][timeout:20];(way["man_made"~"^(breakwater|pier|groyne)$"](${bb});node["leisure"="fishing"](${bb});way["leisure"="fishing"](${bb});node["natural"="cape"](${bb});way["leisure"="marina"](${bb});way["harbour"](${bb});node["harbour"](${bb});way["natural"="beach"](${bb}););out center tags 80;`;
+  try{const j=await getJSON('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));let n=0;
+    for(const e of j.elements||[]){const lat=e.lat??(e.center&&e.center.lat),lng=e.lon??(e.center&&e.center.lon);if(lat==null)continue;const tg=e.tags||{};
+      const near=allSpots().some(s=>Math.abs(s.lat-lat)<.004&&Math.abs(s.lng-lng)<.005);if(near)continue;
+      let t='kayalik',lbl='Kıyı noktası';
+      if(/breakwater|groyne/.test(tg.man_made||'')){t='liman';lbl='Mendirek'}else if(tg.man_made==='pier'){t='liman';lbl='İskele'}else if(tg.leisure==='marina'||tg.harbour){t='liman';lbl='Liman'}else if(tg.natural==='cape'){t='kayalik';lbl='Burun'}else if(tg.natural==='beach'){t=/rock|stone/.test(tg.surface||'')?'kayalik':'kumsal';lbl='Plaj'}else if(tg.leisure==='fishing'){lbl='Balık tutma yeri'}
+      const id='o'+e.type[0]+e.id;if(DISC.has(id))continue;DISC.set(id,{id,n:tg.name||tg['name:tr']||lbl,a:'Haritadan keşfedildi',t,lat,lng,f:S.face[id]??200,src:'disc',note:`OpenStreetMap: ${lbl.toLowerCase()}. Yönü ve derinliği dokununca hesaplanır.`});n++}
+    if(n){await loadWx([...DISC.values()].filter(s=>!WX[spotKey(s)]).slice(0,80));drawMarkers();toast(`${n} yeni nokta bulundu`)}}catch(_){discDone.delete(key)}}
+
+/* ============ Seçili mera paneli ============ */
+let sheetFull=false;
+function setSheet(full){sheetFull=full;$('sheet').classList.toggle('mini',!full);if(!full)$('sheetBody').scrollTop=0;requestAnimationFrame(()=>document.documentElement.style.setProperty('--sheetH',$('sheet').offsetHeight+'px'))}
+new ResizeObserver(()=>document.documentElement.style.setProperty('--sheetH',$('sheet').offsetHeight+'px')).observe($('sheet'));
+$('grab').addEventListener('click',()=>setSheet(!sheetFull));
+function km(a,b){return Math.hypot((b.lat-a.lat)*110.6,(b.lng-a.lng)*89.2)}
+async function selectSpot(id,fly){
+  S.sel=id;save();const s=spotById(id);if(!s)return;if(fly)map.flyTo([s.lat,s.lng],Math.max(map.getZoom(),14),{duration:.8});
+  drawMarkers();renderSheet();setSheet(true);
+  if(!WX[spotKey(s)])await loadWx([s]);const info=await loadSpotInfo(s);if(S.sel===id){scCache.clear();drawMarkers();renderSheet()}}
+function bestWindow(s,from){let best={v:-1};const end=day0Of(from)+864e5+6*H1;for(let t=Math.ceil(from/9e5)*9e5;t<=end;t+=9e5){const r=spotScore(s,t);if(r.v>best.v)best={v:r.v,t,sp:r.sp}}return best}
+function renderSheet(){
+  const B=$('sheetBody');const s=S.sel&&spotById(S.sel);
+  if(!s){renderTopList();return}
+  const r=spotScore(s,selT),c=r.c,info=spotInfo.get(s.id),tk=tackle(s,c,info,selT),bw=bestWindow(s,Math.max(Date.now(),selT-H1));
+  const dist=S.loc?km(S.loc,s):null,x=c.x;
+  const bars=[];for(let h=0;h<24;h++){const t=Math.floor(selT/H1)*H1+h*H1;bars.push({t,v:spotScore(s,t).v})}
+  const mx=Math.max(...bars.map(b=>b.v),1);
+  B.innerHTML=`
+  <div class="sh"><div class="sc" style="background:${r.danger?'#7a2b22':colOf(r.v)}">${r.danger?'!':r.v}</div>
+   <div style="flex:1"><h2>${esc(s.n)}</h2><div class="meta">${TYPES[s.t]}${s.a?' · '+esc(s.a):''}${dist!=null?' · '+(dist<1?'<1':dist.toFixed(dist<10?1:0))+' km':''}</div>
+   <div class="meta">${r.danger?'<b style="color:var(--bad)">Bugün tehlikeli</b>':`En olası: <b style="color:#fff">${esc(r.sp?r.sp.n:'—')}</b>`} · En iyi saat: <b style="color:#fff">${bw.t?(Math.abs(bw.t-selT)<45*60e3?'şimdi':dayName(bw.t)+' '+hm(bw.t)):'—'}</b></div></div>
+   <button class="btn sm" id="xSel" aria-label="Kapat">✕</button></div>
+  <div class="why ${r.danger?'bad':''}">${esc(whyText(s,c))}</div>
+  <div class="card"><h3>Şu an merada <small>${esc(bottomGuess(s,info))}${info&&info.d200!=null?' · ~'+Math.round(info.d200)+' m':''}</small></h3>
+   <canvas id="aqua"></canvas>
+   <div class="chips">${r.all.filter(a=>a.v>=25).slice(0,5).map(a=>`<span class="chip">${fishIcon(a.sp.id)}${esc(a.sp.n)} <span style="color:var(--gold)">${a.v}</span></span>`).join('')||'<span class="note">Şu an hareket az — en iyi saati bekle.</span>'}</div></div>
+  <div class="card"><h3>Kullanman gereken ağırlık <small>anlık hesap</small></h3>
+   <div class="wt3"><div><small>Spin sahte</small><b>${tk.spin} g</b><em>${esc(tk.lure)}</em></div><div><small>Dip kurşunu</small><b>${tk.dip} g</b><em>${esc(tk.dipType)}</em></div><div><small>Şamandıra</small><b style="font-size:24px">${tk.fl}</b><em>yük</em></div></div>
+   ${tk.warn?`<div class="why bad">${esc(tk.warn)}</div>`:''}
+   <p class="note" style="margin:8px 0 0">Renk: ${esc(tk.color)}. Hesap: ${tk.why.map(esc).join(' · ')}.</p></div>
+  <div class="row"><a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}">Yol tarifi</a>
+   <button class="btn" id="bSave">${S.mine.find(m=>m.id===s.id)?'Meralarımdan çıkar':'Meralarıma ekle'}</button><button class="btn" id="bCatch">Av ekle</button></div>
+  <details class="acc"><summary>Saat saat (24 saat)</summary><div><div class="bars">${bars.map((b,i)=>`<i class="${b.v===mx?'hi':''}" style="height:${Math.max(3,b.v/mx*100)}%" title="${hm(b.t)} ${b.v}"></i>`).join('')}</div><div class="bl"><span>${hm(bars[0].t)}</span><span>${hm(bars[12].t)}</span><span>${hm(bars[23].t)}</span></div><p class="note">Turuncu sütun günün en iyi saati. Zaman çubuğunu kaydırıp haritada da görebilirsin.</p></div></details>
+  <details class="acc"><summary>Deniz, rüzgar ve dip ayrıntısı</summary><div><dl class="kv">
+   ${x?`<dt>Rüzgar</dt><dd>${windName(x.wd)[0]} ${Math.round(x.ws)} km/s (esinti ${Math.round(x.gust??x.ws)})</dd><dt>Meraya göre</dt><dd>${{on:'önden',off:'arkadan',side:'yandan'}[c.rel]}</dd>
+   <dt>Dalga</dt><dd>${x.wave!=null?x.wave.toFixed(1)+' m'+(x.wper?' · '+Math.round(x.wper)+' sn':''):'—'}</dd><dt>Akıntı</dt><dd>${x.cur!=null?x.cur.toFixed(1)+' km/s · '+windName(x.curd+180)[1]+' yönüne':'—'}</dd>
+   <dt>Deniz suyu</dt><dd>${x.sst!=null?Math.round(x.sst)+'°C':'—'}</dd><dt>Basınç</dt><dd>${Math.round(x.p)} hPa ${x.dp<-.8?'↘ düşüyor':x.dp>.8?'↗ yükseliyor':'→ sabit'}</dd><dt>Su</dt><dd>${{berrak:'Berrak',hafif:'Hafif bulanık',camur:'Çamurlu'}[c.c]} · 24 sa yağış ${x.pr24.toFixed(1)} mm</dd>`:'<dt>Hava</dt><dd>yükleniyor…</dd>'}
+   <dt>Derinlik 50 / 200 / 500 m açıkta</dt><dd>${info?[info.d50,info.d200,info.d500].map(v=>v==null?'?':Math.round(v)).join(' / ')+' m':'hesaplanıyor…'}</dd>
+   <dt>Dip</dt><dd>${esc(bottomGuess(s,info))}${info&&!info.bottom?' (tahmin)':''}</dd><dt>Deniz yönü</dt><dd>${windName(s.f??200)[1]} (${Math.round(s.f??200)}°)</dd></dl>
+   ${s.note?`<p class="note">${esc(s.note)}</p>`:''}</div></details>
+  <details class="acc"><summary>Bu meradaki türler ve takım</summary><div>${r.all.slice(0,6).map(a=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${fishIcon(a.sp.id)} ${esc(a.sp.n)}</b> <span class="tag">${a.v}</span> ${a.sp.min?`<span class="tag">min ${a.sp.min} cm</span>`:''}<div class="note">${esc(a.sp.how)}</div></div>`).join('')}</div></details>`;
+  $('xSel').onclick=()=>{S.sel=null;save();drawMarkers();renderSheet();setSheet(false)};
+  $('bSave').onclick=()=>{const i=S.mine.findIndex(m=>m.id===s.id);if(i>=0)S.mine.splice(i,1);else S.mine.push({id:s.id,n:s.n,t:s.t,lat:s.lat,lng:s.lng,f:s.f,a:s.a||'',note:s.note||''});save();renderSheet();drawMarkers();toast(i>=0?'Çıkarıldı':'Meralarına eklendi')};
+  $('bCatch').onclick=()=>{openMenu('log');setTimeout(()=>{const sel=$('cSpot');if(sel)sel.value=s.id},50)};
+  aqua.start(s,r,c,info);
+}
+function renderTopList(){
+  aqua.stop();const me=S.loc||map.getCenter();
+  const L2=allSpots().filter(s=>s.src!=='disc'||S.lay.disc).map(s=>({s,r:spotScore(s,selT),d:km(me,s)})).filter(o=>o.d<60).sort((a,b)=>(b.r.v-b.d*.45)-(a.r.v-a.d*.45)).slice(0,6);
+  $('sheetBody').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:22px">${Math.abs(selT-Date.now())<20*60e3?'Şu an en iyi meralar':hm(selT)+' için en iyiler'}</h2><span class="note">${S.loc?'sana yakın':'harita merkezine yakın'}</span></div>
+  <div class="list">${L2.map(o=>`<div class="it" data-id="${esc(o.s.id)}"><div class="sc" style="background:${o.r.danger?'#7a2b22':colOf(o.r.v)}">${o.r.danger?'!':o.r.v}</div><div style="flex:1"><b>${esc(o.s.n)}</b><small>${TYPES[o.s.t]} · ${o.d.toFixed(o.d<10?1:0)} km · ${o.r.danger?'tehlikeli':esc(o.r.sp?o.r.sp.n:'')}</small></div>${o.r.sp?fishIcon(o.r.sp.id,30,19):''}</div>`).join('')||'<p class="note">Yakında mera yok. Haritayı kıyıya kaydır.</p>'}</div>`;
+  $('sheetBody').querySelectorAll('.it').forEach(el=>el.onclick=()=>selectSpot(el.dataset.id,true))}
+
+/* ============ Su altı animasyonu ============ */
+const aqua={raf:0,fish:[],t:0,
+  start(s,r,c,info){this.stop();const cv=$('aqua');if(!cv)return;this.cv=cv;this.ctx=cv.getContext('2d');this.s=s;this.c=c;this.bot=bottomGuess(s,info);
+    const dpr=Math.min(2,devicePixelRatio||1);this.w=cv.clientWidth;this.h=cv.clientHeight;cv.width=this.w*dpr;cv.height=this.h*dpr;this.ctx.setTransform(dpr,0,0,dpr,0,0);
+    const sun=bodyPos(selT,s.lat,s.lng,false);this.night=clamp((-sun.alt-2)/10,0,1);
+    this.fish=[];const Z={top:[.16,.34],mid:[.36,.6],bot:[.64,.8]};
+    for(const a of r.all.filter(a=>a.v>=25).slice(0,5)){const f=FISH[a.sp.id]||FISH.levrek,n=1+Math.round(a.v/28);
+      for(let i=0;i<n;i++){const z=Z[f.z];this.fish.push({id:a.sp.id,f,x:Math.random()*this.w,y:this.h*(z[0]+Math.random()*(z[1]-z[0])),y0:0,dir:Math.random()<.5?-1:1,sp:(.35+Math.random()*.5)*(f.z==='top'?1.3:1),L:(26+Math.random()*10)*f.s*(this.w<360?.85:1),ph:Math.random()*6}) }}
+    this.fish.forEach(p=>p.y0=p.y);
+    this.rocks=Array.from({length:7},(_,i)=>({x:(i+.3+Math.random()*.5)*this.w/7,r:14+Math.random()*22}));
+    this.weeds=Array.from({length:26},()=>({x:Math.random()*this.w,h:20+Math.random()*34,ph:Math.random()*6}));
+    this.bub=Array.from({length:14},()=>({x:Math.random()*this.w,y:Math.random()*this.h,r:1+Math.random()*2.2,v:.3+Math.random()*.5}));
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;const loop=()=>{this.draw();this.t+=1;if(!reduce)this.raf=requestAnimationFrame(loop)};loop()},
+  stop(){cancelAnimationFrame(this.raf);this.raf=0},
+  draw(){
+    const {ctx,w,h,c}=this;if(!ctx||!document.body.contains(this.cv)){this.stop();return}
+    const hs=c.x&&c.x.wave!=null?c.x.wave:.4,cl=c.c,n=this.night,t=this.t;
+    const pal={berrak:['#2aa3b8','#0d4a5e','#06222c'],hafif:['#3a8f86','#17504a','#0a2522'],camur:['#7a7650','#3f3a22','#1d1a0e']}[cl];
+    const dk=(hex,f)=>{const v=parseInt(hex.slice(1),16),r=(v>>16)&255,g2=(v>>8)&255,b=v&255;return`rgb(${r*f|0},${g2*f|0},${b*f|0})`};const k=1-n*.7;
+    const gr=ctx.createLinearGradient(0,0,0,h);gr.addColorStop(0,dk(pal[0],k));gr.addColorStop(.55,dk(pal[1],k));gr.addColorStop(1,dk(pal[2],k));ctx.fillStyle=gr;ctx.fillRect(0,0,w,h);
+    /* ışık huzmeleri */
+    if(n<.8){ctx.save();ctx.globalAlpha=.08*(1-n);ctx.fillStyle='#fff';for(let i=0;i<5;i++){const x=(i*w/4.5+Math.sin(t/90+i)*20);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+40,0);ctx.lineTo(x+120,h);ctx.lineTo(x+60,h);ctx.fill()}ctx.restore()}
+    /* yüzey dalgası */
+    const A=clamp(hs*7,1.5,12),sy=10;ctx.fillStyle=dk('#bfeee8',.5+.5*k);ctx.globalAlpha=.25;ctx.beginPath();ctx.moveTo(0,0);for(let x=0;x<=w;x+=6)ctx.lineTo(x,sy+Math.sin(x/38+t/18)*A*.5+Math.sin(x/17-t/11)*A*.25);ctx.lineTo(w,0);ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();for(let x=0;x<=w;x+=6){const y=sy+Math.sin(x/38+t/18)*A*.5+Math.sin(x/17-t/11)*A*.25;x?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+    if(hs>.7){ctx.fillStyle='rgba(255,255,255,.6)';for(let x=(t*1.3)%40;x<w;x+=40)ctx.fillRect(x,sy-2+Math.sin(x/38+t/18)*A*.5,10,2)}
+    /* dip */
+    const by=h*.86,b=this.bot||'';
+    const sand=/Kum|Çakıl|Karışık/.test(b),mud=/Çamur/.test(b),rock=/Kaya|resif|mendirek/.test(b),grass=/çayır/.test(b);
+    ctx.fillStyle=dk(mud?'#4b412b':sand?'#b9a578':rock?'#5a5f5c':'#8c8a6a',k);ctx.beginPath();ctx.moveTo(0,h);for(let x=0;x<=w;x+=10)ctx.lineTo(x,by+Math.sin(x/50)*4+Math.sin(x/13)*1.5);ctx.lineTo(w,h);ctx.fill();
+    if(sand){ctx.strokeStyle=dk('#d8c79a',k);ctx.globalAlpha=.5;for(let j=0;j<3;j++){ctx.beginPath();for(let x=0;x<=w;x+=8)ctx.lineTo(x,by+8+j*7+Math.sin(x/9+j)*1.5);ctx.stroke()}ctx.globalAlpha=1}
+    if(rock)for(const r of this.rocks){const rg=ctx.createRadialGradient(r.x-r.r*.3,by-r.r*.4,2,r.x,by,r.r*1.2);rg.addColorStop(0,dk('#8d938f',k));rg.addColorStop(1,dk('#3a3f3d',k));ctx.fillStyle=rg;ctx.beginPath();ctx.ellipse(r.x,by+4,r.r*1.2,r.r*.8,0,Math.PI,0);ctx.fill()}
+    if(grass||rock)for(const wd of this.weeds){const sw=Math.sin(t/40+wd.ph)*6;ctx.strokeStyle=dk(grass?'#3f8f4a':'#5f7d3a',k);ctx.lineWidth=grass?3:2;ctx.beginPath();ctx.moveTo(wd.x,by+4);ctx.quadraticCurveTo(wd.x+sw,by-wd.h*.5,wd.x+sw*1.6,by-(grass?wd.h:wd.h*.5));ctx.stroke()}
+    /* balıklar */
+    for(const p of this.fish){p.x+=p.sp*p.dir;p.y=p.y0+Math.sin(t/50+p.ph)*4;if(p.x<-50)p.dir=1;if(p.x>w+50)p.dir=-1;if(Math.random()<.002)p.dir*=-1;this.drawFish(p,k)}
+    /* kabarcıklar */
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;for(const bb of this.bub){bb.y-=bb.v;bb.x+=Math.sin((t+bb.y)/20)*.2;if(bb.y<12){bb.y=h*.85;bb.x=Math.random()*w}ctx.beginPath();ctx.arc(bb.x,bb.y,bb.r,0,7);ctx.stroke()}
+    if(!this.fish.length){ctx.fillStyle='rgba(255,255,255,.75)';ctx.font='600 14px Barlow';ctx.textAlign='center';ctx.fillText('Balıklar şu an dağınık',w/2,h/2)}
+    if(n>.5){ctx.fillStyle=`rgba(0,10,20,${(n-.5)*.5})`;ctx.fillRect(0,0,w,h)}},
+  drawFish(p,k){const {ctx}=this,f=p.f,L=p.L,H=L*f.h,wag=Math.sin(this.t/6+p.ph)*.25;
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.dir,1);
+    ctx.fillStyle=f.c1;ctx.beginPath();ctx.moveTo(-L*.45,0);ctx.lineTo(-L*.72,-H*.55+wag*H);ctx.lineTo(-L*.66,0);ctx.lineTo(-L*.72,H*.55+wag*H);ctx.closePath();ctx.fill();
+    const gr=ctx.createLinearGradient(0,-H/2,0,H/2);gr.addColorStop(0,f.c1);gr.addColorStop(.55,f.c2);gr.addColorStop(1,f.c2);ctx.fillStyle=gr;
+    ctx.beginPath();ctx.moveTo(L*.5,0);ctx.bezierCurveTo(L*.35,-H*.62,-L*.25,-H*.6,-L*.48,0);ctx.bezierCurveTo(-L*.25,H*.6,L*.35,H*.62,L*.5,0);ctx.fill();
+    ctx.save();ctx.clip();
+    if(f.bars){ctx.fillStyle=f.bars;ctx.globalAlpha=.55;for(let i=-2;i<3;i++)ctx.fillRect(i*L*.14-2,-H,L*.05,H*2)}
+    if(f.band){ctx.fillStyle=f.band;ctx.globalAlpha=.9;ctx.fillRect(L*.24,-H*.42,L*.04,H*.2)}
+    if(f.lines){ctx.strokeStyle='#3b474c';ctx.globalAlpha=.4;for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-L*.45,-H*.1+i*H*.12);ctx.lineTo(L*.45,-H*.1+i*H*.12);ctx.stroke()}}
+    if(f.mott){ctx.fillStyle='#4b3c28';ctx.globalAlpha=.45;for(let i=0;i<6;i++){ctx.beginPath();ctx.arc(((i*37)%10-5)*L*.07,((i*23)%6-3)*H*.12,H*.12,0,7);ctx.fill()}}
+    if(f.spot){ctx.fillStyle='#111';ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(-L*.34,0,H*.16,0,7);ctx.fill()}
+    ctx.restore();ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(L*.05,-H*.18,L*.25,H*.08,0,0,7);ctx.fill();
+    ctx.fillStyle='#0c1b20';ctx.beginPath();ctx.arc(L*.34,-H*.08,Math.max(1.4,H*.09),0,7);ctx.fill();
+    ctx.restore()}};
+
+/* ============ Haritaya dokunma: derinlik ve dip; uzun bas: mera ekle ============ */
+map.on('click',async e=>{
+  if(!$('layers').hidden){$('layers').hidden=true;$('bLayers').classList.remove('on');return}
+  const {lat,lng}=e.latlng;const pop=L.popup({maxWidth:240}).setLatLng(e.latlng).setContent('<span class="note">Deniz dibi okunuyor…</span>').openOn(map);
+  const [d,bt]=await Promise.all([depthAt(lat,lng),bottomAt(lat,lng)]);
+  pop.setContent(d==null&&!bt.sub?'<b>Kara ya da veri yok</b><div class="note">Denize dokun.</div>':`<b>${d!=null?'Derinlik ~'+Math.round(d)+' m':'Derinlik bilinmiyor'}</b><div>${esc(bt.sub||'Dip yapısı: veri yok')}</div><button class="btn sm" style="margin-top:8px" id="pAdd">Buraya mera ekle</button>`);
+  setTimeout(()=>{const b=$('pAdd');if(b)b.onclick=()=>{map.closePopup();addSpotDialog(lat,lng)}},30)});
+map.on('contextmenu',e=>addSpotDialog(e.latlng.lat,e.latlng.lng));
+function addSpotDialog(lat,lng){
+  dlg(`<h3 style="font-size:22px">Yeni mera</h3><label class="f" for="nN">Adı</label><input class="f" id="nN" maxlength="40" placeholder="Örn. Gizli kayalık">
+   <label class="f" for="nT">Tipi</label><select class="f" id="nT">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+   <p class="note">Denizin hangi yönde olduğunu derinlik verisinden kendim bulurum.</p><div class="row"><button class="btn pri" id="nOk">Kaydet</button><button class="btn" id="nX">Vazgeç</button></div>`);
+  $('nX').onclick=closeDlg;$('nOk').onclick=()=>{const n=$('nN').value.trim()||'Meram';const id='m'+Date.now().toString(36);S.mine.push({id,n,t:$('nT').value,lat,lng,f:200,autoFace:true,a:'Kendi meran'});save();closeDlg();loadWx([spotById(id)]).then(()=>selectSpot(id,false))}}
+function dlg(html){$('dlgBox').innerHTML=html;$('dlg').hidden=false}
+function closeDlg(){$('dlg').hidden=true}
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))closeDlg()});
+
+/* ============ Konum ============ */
+function locate(fly){if(!navigator.geolocation){toast('Konum bulunamadı');return}
+  navigator.geolocation.getCurrentPosition(p=>{S.loc={lat:p.coords.latitude,lng:p.coords.longitude};save();showMe(p.coords.accuracy);if(fly)map.flyTo([S.loc.lat,S.loc.lng],13);if(!S.sel)renderSheet()},()=>{if(fly)toast('Konum izni yok')},{enableHighAccuracy:true,timeout:10000,maximumAge:120000})}
+function showMe(acc){if(!S.loc)return;const ll=[S.loc.lat,S.loc.lng];if(!meMarker){meMarker=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:3000,interactive:false}).addTo(map);meAcc=L.circle(ll,{radius:acc||30,color:'#2f8cff',weight:1,fillOpacity:.08,interactive:false}).addTo(map)}else{meMarker.setLatLng(ll);meAcc.setLatLng(ll);if(acc)meAcc.setRadius(acc)}}
+$('bLocate').addEventListener('click',()=>locate(true));
+
+/* ============ Menü (katlanır bölümler) ============ */
+function openMenu(k){$('menu').hidden=false;if(k){const d=document.querySelector(`#menu details[data-k="${k}"]`);if(d){d.open=true;fillMenu(k);d.scrollIntoView()}}}
+$('bMenu').addEventListener('click',()=>openMenu());$('menuX').addEventListener('click',()=>$('menu').hidden=true);
+document.querySelectorAll('#menu details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)fillMenu(d.dataset.k)}));
+function fillMenu(k){({week:mWeek,log:mLog,species:mSpecies,astro:mAstro,spots:mSpots,settings:mSettings}[k]||(()=>{}))()}
+function mWeek(){const me=S.loc||map.getCenter();const cand=allSpots().filter(s=>s.src!=='disc'&&km(me,s)<35).slice(0,14);const out=[];
+  for(const s of cand)for(let d=0;d<7;d++){let best={v:-1};const d0=day0Of(Date.now())+d*864e5;for(let t=Math.max(d0,Date.now());t<d0+864e5;t+=H1){const r=spotScore(s,t);if(!r.danger&&r.v>best.v)best={v:r.v,t,sp:r.sp,s}}if(best.t)out.push(best)}
+  out.sort((a,b)=>b.v-a.v);const seen=new Set(),top=[];const per={};for(const o of out){const k=o.s.id+day0Of(o.t);if(seen.has(k)||(per[o.s.id]||0)>=2)continue;seen.add(k);per[o.s.id]=(per[o.s.id]||0)+1;top.push(o);if(top.length>=6)break}
+  $('mWeek').innerHTML=`<div class="list">${top.map(o=>`<div class="it" data-id="${esc(o.s.id)}" data-t="${o.t}"><div class="sc" style="background:${colOf(o.v)}">${o.v}</div><div style="flex:1"><b>${new Date(o.t).toLocaleDateString('tr-TR',{weekday:'long'})} ${hm(o.t)}</b><small>${esc(o.s.n)} · ${esc(o.sp?o.sp.n:'')}</small></div>${o.sp?fishIcon(o.sp.id,30,19):''}</div>`).join('')||'<p class="note">Hava verisi yüklenince hesaplanır.</p>'}</div><p class="note">Sana 35 km içindeki meralar, önümüzdeki 7 gün.</p>`;
+  $('mWeek').querySelectorAll('.it').forEach(el=>el.onclick=()=>{$('menu').hidden=true;setTime(+el.dataset.t);selectSpot(el.dataset.id,true)})}
+function mSpecies(){const cm=new Date().getMonth();$('mSpecies').innerHTML=`<div class="why bad" style="margin-top:0"><b>Balon balığı</b> (Lagocephalus sceleratus) ölümcül zehirli — yeme, kimseye verme. <b>Orfoz</b> avlamak yasak. Kg ile sınırlı türlerde toplam 5 kg.</div>`+SP.map(sp=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><b>${fishIcon(sp.id,30,19)} ${esc(sp.n)}</b> ${sp.min?`<span class="tag">min ${sp.min} cm</span>`:'<span class="tag">boy sınırı yok</span>'} ${sp.ban?'<span class="tag bad">15 Nis–15 May yasak</span>':''}<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:6px 0">${sp.m.map((v,i)=>`<i style="height:10px;border-radius:2px;background:#3aa0a8;opacity:${(.15+.85*v).toFixed(2)};${i===cm?'outline:2px solid var(--acc)':''}"></i>`).join('')}</div><div class="note">${esc(sp.how)}</div></div>`).join('')}
+function mAstro(){const c=map.getCenter(),ev=dayEvents(day0Of(selT),c.lat,c.lng),il=moonIllum(selT);const rows=[['Gün doğumu',hm(ev.sunrise)],['Gün batımı',hm(ev.sunset)]];
+  ev.moon.filter(m=>day0Of(m.t)===day0Of(selT)).forEach(m=>rows.push([{up:'Büyük periyot (ay tepede)',down:'Büyük periyot (ay altta)',rise:'Küçük periyot (ay doğuşu)',set:'Küçük periyot (ay batışı)'}[m.k],(m.k==='up'||m.k==='down')?`${hm(m.t-H1)}–${hm(m.t+H1)}`:`${hm(m.t-30*60e3)}–${hm(m.t+30*60e3)}`]));
+  rows.push(['Ay',`${phaseName(il.phase)} · %${Math.round(il.f*100)}`]);$('mAstro').innerHTML=`<dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl><p class="note">Büyük periyotlarda balık daha aktif olur; puan hesabına zaten dahil.</p>`}
+function mSpots(){$('mSpots').innerHTML=S.mine.length?`<div class="list">${S.mine.map(s=>`<div class="it" data-id="${esc(s.id)}"><div class="sc" style="background:${colOf(spotScore(spotById(s.id)||s,selT).v)}">${spotScore(spotById(s.id)||s,selT).v}</div><div style="flex:1"><b>${esc(s.n)}</b><small>${TYPES[s.t]}</small></div></div>`).join('')}</div>`:'<p class="note">Henüz yok. Bir meraya dokunup “Meralarıma ekle” de ya da haritada uzun bas.</p>';
+  $('mSpots').querySelectorAll('.it').forEach(el=>el.onclick=()=>{$('menu').hidden=true;selectSpot(el.dataset.id,true)})}
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
-function legalCheck(){
-  const sp=spOf($('cSp').value),len=num($('cLen').value);let m='';
-  if(sp&&sp.min&&len!=null)m=len<sp.min?`<span class="tag ban">Yasal boyun altında</span> ${esc(sp.n)} en az ${sp.min} cm olmalı — canlı bırak.`:`<span class="tag ok">Yasal</span> ${esc(sp.n)} için ${sp.min} cm sınırının üstünde.`;
-  if(sp&&inBan(sp,new Date($('cTime').value||Date.now())))m=`<span class="tag ban">Av yasağı dönemi</span> ${esc(sp.n)} şu an avlanamaz.`;
-  $('legalMsg').innerHTML=m;
-}
-['cSp','cLen','cTime'].forEach(i=>$(i).addEventListener('input',legalCheck));
-$('catchForm').addEventListener('submit',async e=>{e.preventDefault();
-  const t=new Date($('cTime').value||Date.now()).getTime();const spot=spotOf($('cSpot').value);const sp=spOf($('cSp').value);
-  const d0=new Date(t);d0.setHours(0,0,0,0);const ev=dayEvents(d0.getTime(),spot.lat,spot.lng);const il=moonIllum(t);
-  const c={id:'c_'+Date.now().toString(36),t,sp:$('cSp').value,spot:spot.id,spotN:spot.n,len:num($('cLen').value),kg:num($('cKg').value),meth:$('cMeth').value,bait:$('cBait').value.trim(),note:$('cNote').value.trim(),
-    score:sp?score(t,sp,spot,ev,il.phase):null,moon:phaseName(il),cond:(({p,d,w,s,c})=>({p,d,w,s,c}))(condFor(t,spot))};
-  S.catches.unshift(c);saveLocal();renderLog();
-  $('catchForm').reset();$('cTime').value=localDT(Date.now());$('cSpot').value=S.spot;$('legalMsg').innerHTML='';
-  if(col){try{await col.doc(c.id).set(c)}catch(_){$('syncNote').textContent='Buluta yazılamadı; bu cihazda kayıtlı.'}}
-});
-function renderLog(){
-  const L=S.catches;
-  $('logList').innerHTML=L.length?L.map(c=>{const sp=spOf(c.sp);const under=sp&&sp.min&&c.len!=null&&c.len<sp.min;
-    return`<div class="entry"><div><b>${esc(sp?sp.n:'Diğer')}</b>${c.len!=null?` · ${esc(c.len)} cm`:''}${c.kg!=null?` · ${esc(c.kg)} kg`:''} ${under?'<span class="tag ban">boy altı</span>':''}
-    <div class="meta">${new Date(c.t).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${esc(c.spotN||'')} · ${esc(c.meth)}${c.bait?' · '+esc(c.bait):''} · ${esc(c.moon||'')}${c.note?' · '+esc(c.note):''}</div></div>
-    <div style="text-align:right">${c.score!=null?`<span class="tag">puan ${esc(c.score)}</span>`:''}<br><button class="btn ghost" data-rm="${esc(c.id)}" type="button" style="min-height:36px;margin-top:4px">Sil</button></div></div>`}).join(''):'<p class="note">Henüz kayıt yok. İlk balığını yaz, Rastgele!</p>';
-  /* bugünün 5 kg takibi */
-  const kgToday=L.filter(c=>c.t>=today0&&c.t<today0+dayMs&&c.kg!=null&&spOf(c.sp)?.lim==='kg').map(c=>c.kg).sort((a,b)=>b-a);
-  const tot=kgToday.reduce((a,b)=>a+b,0),rest=kgToday.slice(1).reduce((a,b)=>a+b,0);
-  const over=kgToday[0]>5?rest>0:(tot>5||rest>4);
-  $('todayKg').innerHTML=`<h3>Bugünkü torba</h3><div class="bar" style="height:14px"><i class="${over?'hi':''}" style="width:${Math.min(100,tot/5*100)}%"></i></div><p class="note">${tot.toFixed(1).replace('.',',')} / 5 kg ${over?'— <b>limit aşıldı, fazlasını bırak</b>':kgToday.length?'— limit içinde':''}</p>`;
-  /* istatistik */
-  if(!L.length){$('stats').innerHTML='<p class="note">İlk avını ekleyince istatistikler burada çıkar.</p>';return}
-  const hrs=Array(24).fill(0);L.forEach(c=>hrs[new Date(c.t).getHours()]++);const mx=Math.max(...hrs);
-  const cnt=(f)=>{const m={};L.forEach(c=>{const k=f(c);if(k)m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3)};
-  const top=(lbl,a)=>a.length?`<dt>${lbl}</dt><dd>${a.map(x=>esc(x[0])+' ('+x[1]+')').join(', ')}</dd>`:'';
-  $('stats').innerHTML=`<div class="hist" aria-label="Saatlere göre av">${hrs.map(v=>`<i style="height:${mx?v/mx*100:0}%"></i>`).join('')}</div><div class="hl"><span>00</span><span>06</span><span>12</span><span>18</span></div>
-  <dl class="kv" style="margin-top:12px;grid-template-columns:auto minmax(0,1fr)">${top('Tür',cnt(c=>spOf(c.sp)?.n||'Diğer'))}${top('Mera',cnt(c=>c.spotN))}${top('Yem',cnt(c=>c.bait))}${top('Ay',cnt(c=>c.moon))}</dl><p class="note">${L.length} kayıt</p>`;
-  $('stats').querySelectorAll('dd').forEach(d=>{d.style.whiteSpace='normal';d.style.textAlign='left'});
-}
-$('logList').addEventListener('click',async e=>{const b=e.target.closest('[data-rm]');if(!b)return;
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin misin?';return}
-  const id=b.dataset.rm;S.catches=S.catches.filter(c=>c.id!==id);saveLocal();renderLog();if(col){try{await col.doc(id).delete()}catch(_){}}});
-$('copyLog').addEventListener('click',async()=>{
-  const txt=S.catches.map(c=>[new Date(c.t).toLocaleString('tr-TR'),spOf(c.sp)?.n||'Diğer',c.len?c.len+' cm':'',c.kg?c.kg+' kg':'',c.spotN,c.meth,c.bait,c.moon,c.note].filter(Boolean).join(' | ')).join('\n');
-  try{await navigator.clipboard.writeText(txt||'Defter boş');$('copyMsg').textContent='Kopyalandı.'}catch(_){$('copyMsg').textContent='Kopyalanamadı.'}});
+function mLog(){
+  const spots=allSpots().filter(s=>s.src!=='disc'||s.id===S.sel);const L2=S.catches;const t0=day0Of(Date.now());
+  const kg=L2.filter(c=>c.t>=t0&&c.kg!=null).reduce((a,c)=>a+c.kg,0);
+  $('mLog').innerHTML=`<div class="g2"><div><label class="f" for="cSp">Tür</label><select class="f" id="cSp">${SP.map(s=>`<option value="${s.id}">${esc(s.n)}</option>`).join('')}<option value="diger">Diğer</option></select></div>
+   <div><label class="f" for="cSpot">Mera</label><select class="f" id="cSpot">${spots.map(s=>`<option value="${esc(s.id)}" ${s.id===S.sel?'selected':''}>${esc(s.n)}</option>`).join('')}</select></div></div>
+   <div class="g3"><div><label class="f" for="cLen">Boy (cm)</label><input class="f" id="cLen" inputmode="decimal"></div><div><label class="f" for="cKg">Kg</label><input class="f" id="cKg" inputmode="decimal"></div><div><label class="f" for="cBait">Yem/sahte</label><input class="f" id="cBait" maxlength="40"></div></div>
+   <div id="cMsg" class="note" style="margin-top:6px"></div><div class="row"><button class="btn pri" id="cAdd">Deftere yaz</button></div>
+   <div class="card"><b>Bugünkü torba: ${kg.toFixed(1).replace('.',',')} / 5 kg</b>${kg>5?' <span class="tag bad">limit aşıldı</span>':''}</div>
+   <div class="list" style="margin-top:8px">${L2.slice(0,60).map(c=>{const sp=SP.find(x=>x.id===c.sp);const under=sp&&sp.min&&c.len!=null&&c.len<sp.min;return`<div class="it" style="cursor:default"><div>${sp?fishIcon(sp.id,30,19):''}</div><div style="flex:1"><b>${esc(sp?sp.n:'Diğer')}${c.len!=null?' · '+esc(c.len)+' cm':''}${c.kg!=null?' · '+esc(c.kg)+' kg':''}</b> ${under?'<span class="tag bad">boy altı</span>':''}<small>${new Date(c.t).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${esc(c.spotN||'')}${c.bait?' · '+esc(c.bait):''}${c.score!=null?' · puan '+esc(c.score):''}</small></div><button class="btn sm" data-rm="${esc(c.id)}">Sil</button></div>`}).join('')||'<p class="note">Henüz kayıt yok.</p>'}</div>`;
+  const chk=()=>{const sp=SP.find(x=>x.id===$('cSp').value),l=num($('cLen').value);$('cMsg').innerHTML=sp&&sp.min&&l!=null?(l<sp.min?`<span class="tag bad">Boy altı</span> ${esc(sp.n)} en az ${sp.min} cm — canlı bırak.`:`<span class="tag ok">Yasal</span>`):''};
+  $('cSp').oninput=chk;$('cLen').oninput=chk;
+  $('cAdd').onclick=()=>{const s=spotById($('cSpot').value)||spots[0];const sp=SP.find(x=>x.id===$('cSp').value);const t=Date.now();const r=s?spotScore(s,t):null;
+    S.catches.unshift({id:'c_'+t.toString(36),t,sp:$('cSp').value,spot:s&&s.id,spotN:s&&s.n,len:num($('cLen').value),kg:num($('cKg').value),bait:$('cBait').value.trim(),score:r&&sp?r.all.find(a=>a.sp.id===sp.id)?.v:null});save();mLog();toast('Deftere yazıldı')};
+  $('mLog').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Emin?';return}S.catches=S.catches.filter(c=>c.id!==b.dataset.rm);save();mLog()})}
+function mSettings(){
+  const v=APP&&Android.appVersion?Android.appVersion():'tarayıcı';
+  $('mSettings').innerHTML=`<dl class="kv"><dt>Sürüm</dt><dd>${esc(v)}</dd></dl><div class="row"><button class="btn pri" id="sUpd">Güncellemeleri kontrol et</button></div><div id="sUpdMsg" class="note" style="margin-top:8px"></div>
+   <div class="row"><button class="btn" id="sClr">Hava önbelleğini yenile</button></div>`;
+  $('sUpd').onclick=()=>checkUpdate(true);$('sClr').onclick=async()=>{for(const k in WX)delete WX[k];scCache.clear();await loadWx(allSpots().filter(s=>s.src!=='disc'),true);refreshAll();toast('Hava yenilendi')}}
 
-/* ---------- Yapay zekâ: tanıma, koç, defter yorumu ---------- */
-let sample=null;
-function ctx(){
-  const spot=spotOf(S.spot),ph=moonIllum(selT);
-  const rk=SP.map(sp=>({n:sp.n,v:score(selT,sp,spot,model.ev,ph.phase)})).sort((a,b)=>b.v-a.v).slice(0,4).map(r=>r.n+' '+r.v).join(', ');
-  const c=condFor(selT,spot),lbl=k=>COND.find(x=>x.k===k).o.find(o=>o[0]===c[k])?.[1];
-  return `Bağlam: Antalya Manavgat kıyısı, kıyıdan amatör balıkçı (spin ve dip). Mera: ${spot.n} (${TYPES[spot.t]}). Tarih/saat: ${new Date(selT).toLocaleString('tr-TR')}. Gün doğumu ${hm(model.ev.sunrise)}, batımı ${hm(model.ev.sunset)}. Ay: ${phaseName(ph)} %${Math.round(ph.f*100)}. Koşullar (hava tahmininden otomatik): basınç ${lbl('p')}, rüzgar yönü ${lbl('d')}, gücü ${lbl('w')}, meraya göre: ${why(spot)}, deniz ${lbl('s')}, su ${lbl('c')}. Uygulamanın tür puanları (0-100): ${rk}. Yasal boylar: levrek 25, çipura 20, sargoz 21, karagöz 18, lüfer 18, kefal 30, akya 40 (1 adet, 15 Nis–15 May yasak), istavrit 13 cm; kg ile sınırlılarda toplam 5 kg. Orfoz yasak. Balon balığı zehirli.`;
-}
-const SYS='Sen Manavgat kıyısını iyi bilen, sade Türkçe konuşan deneyimli bir kıyı balıkçısısın. Kısa ve uygulanabilir cevap ver (en fazla 8 cümle ya da kısa madde). Takım, yem/sahte, saat ve atış yeri öner. Yasal boy ve güvenlik konusunda dürüst ol. Emin olmadığın yerel bilgiyi uydurma.';
-function renderChat(){$('chat').innerHTML=S.chat.map(m=>`<div class="msg ${m.r==='user'?'u':'a'}">${esc(m.c)}</div>`).join('')}
-$('quickQ').innerHTML=['Şimdi ne atayım?','Bu akşam hangi saat?','Levrek için takım öner','Kayalıkta sargoz nasıl tutulur?'].map(q=>`<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
-$('quickQ').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('askIn').value=b.dataset.q;ask()}});
-$('askForm').addEventListener('submit',e=>{e.preventDefault();ask()});
-let busy=false;
-async function ask(){
-  const q=$('askIn').value.trim();if(!q||busy)return;
-  if(!sample){$('aiNote').textContent='Usta şu an bağlanamıyor (bu görünümde yapay zekâ izni yok). Sayfayı Claude uygulamasında aç.';return}
-  busy=true;S.chat.push({r:'user',c:q});S.chat.push({r:'assistant',c:'…'});renderChat();$('askIn').value='';
-  let msgs=S.chat.slice(0,-1).slice(-9).map(m=>({role:m.r,content:m.c}));
-  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
-  msgs[msgs.length-1]={role:'user',content:SYS+'\n\n'+ctx()+'\n\nSoru: '+q};
-  try{const r=await sample(msgs,{cache:false,onText:({text})=>{S.chat[S.chat.length-1].c=text;renderChat()}});S.chat[S.chat.length-1].c=r.text}
-  catch(err){S.chat[S.chat.length-1].c=err&&err.code==='rate_limited'?'Biraz yavaş — bir dakika sonra tekrar sor.':'Cevap alınamadı.';}
-  busy=false;renderChat();
-}
-let imgBlob=null;
-$('fishImg').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;imgBlob=f;const u=URL.createObjectURL(f);$('fishPrev').src=u;$('fishPrev').hidden=false;$('idBtn').disabled=!sample;$('idOut').innerHTML=sample?'':'<p class="note">Fotoğraf tanıma bu görünümde kapalı.</p>'});
-$('idBtn').addEventListener('click',async()=>{
-  if(!imgBlob||!sample)return;$('idBtn').disabled=true;$('idOut').innerHTML='<p class="note">Bakıyorum…</p>';
-  const prompt=SYS+'\n\nFotoğraftaki balığı tanımla. Akdeniz Türkiye kıyısı. Sadece JSON döndür: {"tur":"Türkçe yaygın adı","latince":"...","emin":"yüksek|orta|düşük","boy_cm":sayı ya da null (yalnızca görüntüde ölçek nesnesi varsa),"yasal_boy_cm":sayı ya da null,"zehirli":true/false,"yenir":true/false,"not":"1-2 cümle: ayırt edici özellik, yasal durum, pişirme önerisi"}. Yasal boylar: levrek 25, çipura 20, sargoz 21, karagöz 18, lüfer 18, kefal 30, akya 40, istavrit 13, sinarit 35, mercan 15, barbun/tekir 12, iskorpit/lipsöz 15. Orfoz avlamak yasak. Balon balığı (Lagocephalus) zehirlidir.';
-  try{const j=await sample.json(prompt,{images:[imgBlob],modelTier:'default'});
-    const sp=SP.find(s=>j&&j.tur&&String(j.tur).toLowerCase().includes(s.n.toLowerCase().split(' ')[0]));
-    let legal='';if(j.boy_cm&&j.yasal_boy_cm)legal=j.boy_cm<j.yasal_boy_cm?'<span class="tag ban">Boy altı — bırak</span>':'<span class="tag ok">Yasal boyda</span>';
-    $('idOut').innerHTML=`${j.zehirli?'<div class="alert">ZEHİRLİ — yeme, kimseye verme.</div>':''}<h3>${esc(j.tur||'Bilinmiyor')}</h3><p class="note"><i>${esc(j.latince||'')}</i> · güven: ${esc(j.emin||'?')}</p>
-    <dl class="kv">${j.boy_cm?`<dt>Tahmini boy</dt><dd>${esc(j.boy_cm)} cm</dd>`:''}${j.yasal_boy_cm?`<dt>Yasal en az</dt><dd>${esc(j.yasal_boy_cm)} cm</dd>`:''}<dt>Yenir mi</dt><dd>${j.yenir&&!j.zehirli?'Evet':'Hayır'}</dd></dl>
-    <p>${legal} ${esc(j.not||'')}</p>${sp?`<button class="btn" type="button" id="toLog" data-sp="${sp.id}" data-len="${esc(j.boy_cm||'')}">Deftere ekle</button>`:''}`;
-  }catch(err){$('idOut').innerHTML='<p class="note">Tanıyamadım. Balığı yandan, düz ve aydınlık çek, tekrar dene.</p>'}
-  $('idBtn').disabled=false;
-});
-$('idOut').addEventListener('click',e=>{const b=e.target.closest('#toLog');if(!b)return;$('cSp').value=b.dataset.sp;$('cLen').value=b.dataset.len;location.hash='defter';legalCheck();});
-$('analyzeBtn').addEventListener('click',async()=>{
-  if(!sample){$('analyzeOut').textContent='Yapay zekâ bu görünümde kapalı.';return}
-  if(S.catches.length<3){$('analyzeOut').textContent='Anlamlı bir yorum için en az 3 kayıt gerekli.';return}
-  const data=S.catches.slice(0,120).map(c=>({tarih:new Date(c.t).toLocaleString('tr-TR'),tur:spOf(c.sp)?.n||'Diğer',boy:c.len,kg:c.kg,mera:c.spotN,yontem:c.meth,yem:c.bait,ay:c.moon,puan:c.score,kosul:c.cond,not:c.note}));
-  $('analyzeOut').textContent='Defterine bakıyorum…';
-  try{const r=await sample(SYS+'\n\nAşağıdaki av defterini incele. 3–5 maddede örüntüleri söyle (hangi saat, ay evresi, mera, yem, deniz durumu daha çok getirmiş) ve bir sonraki çıkış için somut öneri ver. Az veriden kesin sonuç çıkarma; emin olmadığını söyle.\n\n'+JSON.stringify(data),{onText:({text})=>{$('analyzeOut').textContent=text}});$('analyzeOut').textContent=r.text}
-  catch(_){$('analyzeOut').textContent='Şu an yorum alınamadı.'}
-});
+/* ============ Uygulama içi güncelleme ============ */
+let updInfo=null;
+function checkUpdate(manual){if(!APP||!Android.checkUpdate){if(manual)$('sUpdMsg').textContent='Güncelleme yalnızca telefon uygulamasında çalışır.';return}
+  if(manual&&$('sUpdMsg'))$('sUpdMsg').textContent='Kontrol ediliyor…';window.__manualUpd=!!manual;Android.checkUpdate()}
+window.__upd=j=>{updInfo=j;const m=$('sUpdMsg');
+  if(!j||!j.ok){if(m&&window.__manualUpd)m.textContent='Kontrol edilemedi: '+(j&&j.err||'internet yok');return}
+  if(j.latest>j.current){$('bnT').textContent='Yeni sürüm hazır';$('bnS').textContent=`Sürüm ${j.latestName||j.latest} · sende ${j.currentName||j.current}`;$('banner').hidden=false;if(m)m.textContent='Yeni sürüm var — üstteki “Güncelle”ye bas.'}
+  else if(m&&window.__manualUpd)m.textContent='En son sürümü kullanıyorsun.'};
+window.__updState=(st,pct)=>{$('banner').hidden=false;const tx={izin:'Android izni gerekiyor: açılan ekranda “Bu kaynaktan izin ver”i aç, sonra geri dön.',indiriliyor:`İndiriliyor… %${pct||0}`,kur:'Kurulum ekranı açılıyor — “Güncelle”ye bas.',hata:'İndirilemedi. İnterneti kontrol edip tekrar dene.'}[st]||st;$('bnS').textContent=tx;if(st==='indiriliyor')$('bnGo').disabled=true;if(st==='hata'||st==='kur')$('bnGo').disabled=false};
+$('bnGo').addEventListener('click',()=>{if(updInfo&&updInfo.url&&Android.installUpdate){Android.installUpdate(updInfo.url)}});
+$('bnX').addEventListener('click',()=>$('banner').hidden=true);
 
-/* ---------- Bulut senkron (db) ---------- */
-async function persistSpots(){saveLocal();if(col){try{await col.doc('spots').set({list:S.spots})}catch(_){}}}
-(async()=>{
-  try{
-    const [db,user,smp]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('sample')]);
-    sample=smp||null;
-    if(db){try{db.collection('wx').onSnapshot(snap=>{let ch=false;
-      snap.docs.forEach(d=>{const v=d.data();if(!v||!Array.isArray(v.h)||!v.h.length)return;const cur=WX[d.id];
-        if(!cur||String(v.upd||'')>String(cur.upd||'')){WX[d.id]={n:String(v.n||d.id),lat:+v.lat,lng:+v.lng,upd:String(v.upd||''),src:String(v.src||''),h:v.h.map(r=>r.map(Number))};ch=true}});
-      if(ch){wxCache.clear();recompute();renderDays();}},()=>{})}catch(_){}}
-    if(!sample){$('aiNote').textContent='Yapay zekâ özellikleri bu görünümde kapalı.';$('idBtn').disabled=true}
-    const uid=user?await user.id():null;
-    if(!db||!uid){$('syncNote').textContent='Kayıtlar bu cihazda tutuluyor.';return}
-    col=db.collection('data/users/'+uid);let first=true;
-    const tm=setTimeout(()=>{$('syncNote').textContent='Buluta ulaşılamıyor; kayıtlar bu cihazda.'},10000);
-    col.onSnapshot(async snap=>{
-      if(!snap.metadata.fromCache)clearTimeout(tm);
-      const cs=[];let spots=null;
-      snap.docs.forEach(d=>{if(d.id==='spots')spots=d.data().list;else if(d.id.startsWith('c_'))cs.push(d.data())});
-      if(first&&!snap.metadata.fromCache){first=false;
-        const ids=new Set(cs.map(c=>c.id));
-        const missing=S.catches.filter(c=>!ids.has(c.id));
-        for(const c of missing){try{await col.doc(c.id).set(c)}catch(_){break}}
-        if(!spots){try{await col.doc('spots').set({list:S.spots})}catch(_){}}
-        $('syncNote').textContent='Defterin hesabına kaydediliyor, telefonu değiştirsen de kaybolmaz.';
-        if(missing.length)return;
-      }
-      if(cs.length||!S.catches.length)S.catches=cs.sort((a,b)=>b.t-a.t);
-      if(Array.isArray(spots)&&spots.length){S.spots=spots;if(!S.spots.find(s=>s.id===S.spot))S.spot=S.spots[0].id;}
-      saveLocal();renderLog();renderSpots();renderChips();
-    },err=>{clearTimeout(tm);$('syncNote').textContent='Kayıtlar bu cihazda tutuluyor.'});
-  }catch(_){}
-})();
+/* Geri tuşu: önce açık paneli kapat */
+window.__back=()=>{if(!$('dlg').hidden){closeDlg();return true}if(!$('menu').hidden){$('menu').hidden=true;return true}if(!$('layers').hidden){$('layers').hidden=true;$('bLayers').classList.remove('on');return true}if(sheetFull){setSheet(false);return true}if(S.sel){S.sel=null;save();drawMarkers();renderSheet();return true}return false};
 
-$('week').addEventListener('click',e=>{const b=e.target.closest('[data-wt]');if(!b)return;selDay=+b.dataset.wd;selT=+b.dataset.wt;recompute();renderDays();scrollTo({top:0,behavior:'smooth'})});
-
-/* ---------- Telefon uygulaması (APK): canlı hava + dalga, GPS ---------- */
-const APP=/RastgeleApp/.test(navigator.userAgent);
-const REG=Object.fromEntries(Object.entries(WX).map(([k,r])=>[k,{n:r.n,lat:r.lat,lng:r.lng}]));
-function applyWx(w){let ch=false;for(const [k,v] of Object.entries(w||{}))if(v&&Array.isArray(v.h)&&v.h.length>10){WX[k]=v;ch=true}if(ch){wxCache.clear();recompute();renderDays()}}
-let liveBusy=false;
-async function liveWx(force){
-  if(!APP||liveBusy)return;
-  let cache=null;try{cache=JSON.parse(localStorage.getItem('rastgele.wx')||'null')}catch(_){}
-  if(cache&&cache.wx)applyWx(cache.wx);
-  if(cache&&!force&&Date.now()-cache.at<45*60e3)return;
-  liveBusy=true;const out={};
-  await Promise.all(Object.entries(REG).map(async([id,r])=>{try{
-    const f=await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${r.lat}&longitude=${r.lng}&hourly=pressure_msl,wind_speed_10m,wind_direction_10m,temperature_2m,cloud_cover,precipitation&past_days=1&forecast_days=8&timeformat=unixtime&timezone=GMT`)).json();
-    let m=null;try{m=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${(r.lat-0.05).toFixed(2)}&longitude=${r.lng}&hourly=wave_height,sea_surface_temperature&past_days=1&forecast_days=8&timeformat=unixtime&timezone=GMT`)).json()}catch(_){}
-    const H=f.hourly,mi=new Map();if(m&&m.hourly&&m.hourly.time)m.hourly.time.forEach((t,i)=>mi.set(t,i));
-    const num=v=>v==null||!isFinite(+v)?null:+v;
-    out[id]={n:r.n,lat:r.lat,lng:r.lng,upd:new Date().toISOString(),src:'Open-Meteo (canlı, dalga dahil)',
-      h:H.time.map((t,i)=>{const j=mi.get(t);return[t*1000,num(H.pressure_msl[i]),num(H.wind_speed_10m[i]),num(H.wind_direction_10m[i]),num(H.temperature_2m[i]),num(H.cloud_cover[i]),num(H.precipitation[i])||0,j!=null?num(m.hourly.wave_height[j]):null,j!=null?num(m.hourly.sea_surface_temperature[j]):null]}).filter(x=>x[1]!=null&&x[2]!=null&&x[3]!=null)};
-  }catch(_){}}));
-  liveBusy=false;
-  if(Object.keys(out).length){try{localStorage.setItem('rastgele.wx',JSON.stringify({at:Date.now(),wx:out}))}catch(_){}applyWx(out)}
+/* ============ Yenileme döngüsü ============ */
+function refreshAll(){drawCompass();drawMarkers();renderSheet();wind.buildField();tLabel()}
+let moveT;map.on('moveend',()=>{const c=map.getCenter();S.view={c:[c.lat,c.lng],z:map.getZoom()};save();drawCompass();clearTimeout(moveT);moveT=setTimeout(()=>{discover();if(!S.sel)renderSheet();drawMarkers()},700)});
+async function boot(){
+  applyBase();wind.init();applyLayers();tLabel();renderSheet();setSheet(!!S.sel);
+  if(S.loc)showMe();locate(false);
+  const base=allSpots().filter(s=>s.src!=='disc');
+  /* önce önbellekten göster */
+  try{const c=JSON.parse(localStorage.getItem('rastgele2.wx')||'null');if(c&&Date.now()-c.at<6*H1)Object.assign(WX,c.wx)}catch(_){}
+  wxAt0=Date.now();refreshAll();
+  await loadWx(base,true);try{const keep={};base.forEach(s=>{const k=spotKey(s);if(WX[k])keep[k]=WX[k]});localStorage.setItem('rastgele2.wx',JSON.stringify({at:Date.now(),wx:keep}))}catch(_){}
+  scCache.clear();refreshAll();wind.loadGrid();discover();
+  if(S.sel){const s=spotById(S.sel);if(s)loadSpotInfo(s).then(()=>renderSheet())}
+  setTimeout(()=>checkUpdate(false),2500);
+  setInterval(async()=>{await loadWx(allSpots().filter(s=>s.src!=='disc'),true);scCache.clear();if(Math.abs(selT-Date.now())<30*60e3)selT=Date.now();refreshAll();wind.grid=null;wind.loadGrid()},30*60e3);
+  addEventListener('appresume',()=>{if(Date.now()-wxAt0>30*60e3){loadWx(allSpots().filter(s=>s.src!=='disc'),true).then(()=>{scCache.clear();refreshAll()})}if($('tRange').value==='0'){selT=Date.now();refreshAll()}});
 }
-if(APP){
-  document.documentElement.classList.add('app');
-  $('aiNote').innerHTML='Yapay zekâ özellikleri (Usta, balık tanıma) Claude içinde çalışır: <a href="https://claude.ai/artifact/7fFEBAm16t1mzZNMKxqDQG">Claude\'da aç</a>';
-  $('idBtn').disabled=true;$('syncNote').textContent='Kayıtlar bu telefonda saklanır.';
-  $('analyzeBtn').hidden=true;
-  liveWx();
-  addEventListener('appresume',()=>{liveWx();if(selDay===today0){selT=Date.now();recompute()}});
-  setInterval(()=>liveWx(),30*60e3);
-  if(S.loc.auto!==false&&navigator.geolocation)try{navigator.geolocation.getCurrentPosition(p=>setLoc('Bulunduğun yer',p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4),true),()=>{},{timeout:10000,maximumAge:600000})}catch(_){}
-}
-
-/* ---------- Sekmeler ---------- */
-const VIEWS=['bugun','yakin','turler','defter','sor'];
-function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'bugun';
-  VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v});
-  document.querySelectorAll('nav.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-}
-addEventListener('hashchange',()=>{route();scrollTo(0,0)});
-
-route();recompute();renderDays();renderSpots();renderSpecies();renderLog();renderChat();
-setInterval(()=>{if(selDay===today0&&Math.abs(selT-Date.now())<20*60e3){selT=Date.now();renderHeader();drawCurve()}},60e3);
+boot();
 }
 </script>
 </body>
