@@ -38,6 +38,7 @@ jobs:
           done
 
       - name: Üretim sunucusu testi (hızlı, süper, fotoğraf)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           pip install -q pillow
           cat > t.py <<'PY'
@@ -65,6 +66,7 @@ jobs:
           python3 t.py
           ls -la t_*.jpg || true
       - name: Test görsellerini kilik-test dalına koy
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p /tmp/tt && cp t_*.jpg /tmp/tt/ 2>/dev/null || true
           cd /tmp/tt && git init -q && git checkout -q -b kilik-test && git add -A && git -c user.name=ci -c user.email=ci@x commit -qm test || exit 0
