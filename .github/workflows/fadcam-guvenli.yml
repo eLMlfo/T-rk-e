@@ -75,7 +75,8 @@ jobs:
             if "$BT/aapt2" dump permissions "$f" | grep -qE "android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE)"; then
               echo "HATA: yasaklı izin APK'da!"; exit 1
             fi
-            "$BT/apksigner" verify --print-certs "$f" | grep -E "Signer #1 certificate (DN|SHA-256)"
+            "$BT/apksigner" verify --verbose --print-certs "$f" 2>&1 | grep -E "Verifies|Verified using|certificate DN|certificate SHA-256|WARNING|ERROR|DOES NOT" || true
+            "$BT/apksigner" verify "$f" || { echo "HATA: imza doğrulanamadı"; exit 1; }
           done
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
