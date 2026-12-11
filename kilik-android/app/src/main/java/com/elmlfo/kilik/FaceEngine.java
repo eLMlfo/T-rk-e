@@ -231,7 +231,7 @@ public final class FaceEngine {
      * mode: "biggest" (en büyük yüz), "all" (tüm yüzler), "shuffle" (yüz ruleti: kişilerin yüzleri birbiriyle karışır).
      * srcRaw: kullanıcının profil yüzünün ham gömmesi (shuffle'da kullanılmaz).
      */
-    public synchronized Result process(Bitmap target, float[] srcRaw, String mode, boolean hd, Progress p) throws Exception {
+    public synchronized Result process(Bitmap target, float[] srcRaw, String mode, boolean hd, int power, Progress p) throws Exception {
         p.step(5, "Yüzler aranıyor");
         List<Face> faces = detect(target);
         if (faces.isEmpty()) throw new UserError("Bu fotoğrafta yüz bulamadım. Yüzün net göründüğü bir fotoğraf seç.");
@@ -261,30 +261,35 @@ public final class FaceEngine {
         target.getPixels(px, 0, w, 0, 0, w, h);
         float simSum = 0;
 
+        // Kimlik gücü: kaynak yüzü hedef yüzden "uzağa" iterek (FaceFusion face_swapper_weight) senin yüz hatlarını öne çıkarır.
+        float weight = power <= 0 ? 0.10f : power == 1 ? 0.25f : 0.35f;
+        int passes = power <= 0 ? 1 : 2;
+        int B = hd ? 512 : 256; // HD'de "piksel güçlendirme": yüz 512'de, 4 parça hâlinde işlenir → daha çok detay
         for (int i = 0; i < chosen.size(); i++) {
             Face f = chosen.get(i);
             float[] src = sources.get(i);
-            p.step(10 + 60 * i / chosen.size(), chosen.size() > 1 ? "Yüz " + (i + 1) + "/" + chosen.size() + " değişiyor" : "Yüz değişiyor");
+            String lbl = chosen.size() > 1 ? "Yüz " + (i + 1) + "/" + chosen.size() : "Yüz";
+            int base = 10 + 60 * i / chosen.size(), span = 60 / chosen.size();
+            p.step(base, lbl + " tanınıyor");
 
-            float[] M = similarity(f.kps, ARCFACE_128, 256);
-            Bitmap crop = warp(target, M, 256);
-            float[] out = runSwap(crop, src);
-            Bitmap swapped = fromCHW(out, 256, 0.5f, 0.5f);
-            float sim = checkSim(swapped, f.kps, M, src);
+            float[] tgtNorm = norm(embedding(target, f.kps));
+            float[] bal = new float[src.length];
+            for (int k = 0; k < bal.length; k++) bal[k] = src[k] * (1 + weight) - tgtNorm[k] * weight;
 
-            // Benzerlik düşükse ikinci tur: sonucu bir kez daha aynı yüzle işle, daha iyisini tut.
-            if (sim < 0.45f) {
-                p.step(10 + 60 * i / chosen.size() + 5, "Benzerlik artırılıyor");
-                float[] out2 = runSwap(swapped, src);
-                Bitmap swapped2 = fromCHW(out2, 256, 0.5f, 0.5f);
-                float sim2 = checkSim(swapped2, f.kps, M, src);
-                if (sim2 > sim) { swapped.recycle(); swapped = swapped2; sim = sim2; out = out2; }
-                else swapped2.recycle();
+            float[] M = similarity(f.kps, ARCFACE_128, B);
+            Bitmap crop = warp(target, M, B);
+            Bitmap swapped = crop;
+            for (int pass = 0; pass < passes; pass++) {
+                p.step(base + span * (pass + 1) / (passes + 1), lbl + (pass == 0 ? " değişiyor" : " sana benzetiliyor"));
+                Bitmap next = swapBoost(swapped, bal, B);
+                if (swapped != crop) swapped.recycle();
+                swapped = next;
             }
+            float sim = checkSim(swapped, f.kps, M, src);
             simSum += sim;
-            int[] cp = new int[256 * 256];
-            swapped.getPixels(cp, 0, 256, 0, 0, 256, 256);
-            paste(px, w, h, cp, 256, mask(256), M, 1f);
+            int[] cp = new int[B * B];
+            swapped.getPixels(cp, 0, B, 0, 0, B, B);
+            paste(px, w, h, cp, B, mask(B), M, 1f);
             crop.recycle();
             swapped.recycle();
         }
@@ -314,6 +319,24 @@ public final class FaceEngine {
         r.faces = chosen.size();
         r.similarity = simSum / chosen.size();
         return r;
+    }
+
+    /** 256'lık modelle B×B (256 ya da 512) kırpımı değiştirir. 512'de pikseller 2×2 araya serpiştirilmiş 4 alt kareye bölünür. */
+    private Bitmap swapBoost(Bitmap crop, float[] src, int B) throws Exception {
+        if (B == 256) return fromCHW(runSwap(crop, src), 256, 0.5f, 0.5f);
+        int t = B / 256;
+        int[] in = new int[B * B], out = new int[B * B], sub = new int[256 * 256];
+        crop.getPixels(in, 0, B, 0, 0, B, B);
+        for (int a = 0; a < t; a++) for (int b = 0; b < t; b++) {
+            for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) sub[y * 256 + x] = in[(y * t + a) * B + x * t + b];
+            Bitmap sb = Bitmap.createBitmap(sub, 256, 256, Bitmap.Config.ARGB_8888);
+            Bitmap ob = fromCHW(runSwap(sb, src), 256, 0.5f, 0.5f);
+            sb.recycle();
+            ob.getPixels(sub, 0, 256, 0, 0, 256, 256);
+            ob.recycle();
+            for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) out[(y * t + a) * B + x * t + b] = sub[y * 256 + x];
+        }
+        return Bitmap.createBitmap(out, B, B, Bitmap.Config.ARGB_8888);
     }
 
     /** Değişen yüzün kaynak yüze ne kadar benzediği (kırpılmış 256'lık kare üzerinden). */

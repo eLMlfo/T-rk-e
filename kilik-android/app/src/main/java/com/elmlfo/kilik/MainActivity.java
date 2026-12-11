@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -28,6 +29,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONArray;
@@ -63,14 +68,29 @@ public class MainActivity extends Activity implements Events.Sink {
     private volatile boolean downloading;
     private String pickMode = "biggest";
     private boolean pickHd = true;
+    private int pickPower = 2;
     private String pendingSaveId;
+    private int insTop, insBottom;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Kenardan kenara çizim: durum çubuğu ve alt çubuğun yüksekliğini sayfaya CSS değişkeni olarak veririz,
+        // böylece hiçbir öğe saatin, kameranın ya da alt çubuğun altına kaymaz (her telefonda).
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(0x00000000);
+        getWindow().setNavigationBarColor(0x00000000);
         web = new WebView(this);
         web.setBackgroundColor(0xFF140B2E);
         setContentView(web);
+        ViewCompat.setOnApplyWindowInsetsListener(web, (v, ins) -> {
+            Insets b = ins.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            float d = getResources().getDisplayMetrics().density;
+            insTop = Math.round(b.top / d);
+            insBottom = Math.round(b.bottom / d);
+            pushInsets();
+            return ins;
+        });
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -103,6 +123,7 @@ public class MainActivity extends Activity implements Events.Sink {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                pushInsets();
                 String job = getIntent() == null ? null : getIntent().getStringExtra("job");
                 if (job != null) {
                     getIntent().removeExtra("job");
@@ -148,6 +169,11 @@ public class MainActivity extends Activity implements Events.Sink {
     protected void onDestroy() {
         Events.clear(this);
         super.onDestroy();
+    }
+
+    private void pushInsets() {
+        js("document.documentElement.style.setProperty('--sat','" + Math.max(insTop, 24) + "px');"
+                + "document.documentElement.style.setProperty('--sab','" + insBottom + "px')");
     }
 
     /* ---------- servislerden gelen olaylar ---------- */
@@ -224,12 +250,31 @@ public class MainActivity extends Activity implements Events.Sink {
 
         /** Galeriden fotoğraf seçtirir ve sıraya iş ekler. mode: biggest | all | shuffle */
         @JavascriptInterface
-        public void pick(String mode, boolean hd) {
+        public void pick(String mode, boolean hd, int power) {
             pickMode = mode;
             pickHd = hd;
+            pickPower = power;
             runOnUiThread(() -> {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
                 startActivityForResult(Intent.createChooser(i, "Fotoğraf seç"), REQ_PICK);
+            });
+        }
+
+        /** HiOS gibi pil tasarrufu sert olan telefonlar arka plan işini öldürmesin. */
+        @JavascriptInterface
+        public boolean batteryOk() {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return pm.isIgnoringBatteryOptimizations(getPackageName());
+        }
+
+        @JavascriptInterface
+        public void askBattery() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) {}
+                }
             });
         }
 
@@ -240,9 +285,10 @@ public class MainActivity extends Activity implements Events.Sink {
         public void removeJob(String id) { Store.remove(MainActivity.this, id); }
 
         @JavascriptInterface
-        public void retry(String id, boolean hd) {
+        public void retry(String id, boolean hd, int power) {
             try {
                 JSONObject p = new JSONObject();
+                p.put("power", power);
                 p.put("status", "bekliyor");
                 p.put("pct", 0);
                 p.put("err", "");
@@ -311,6 +357,7 @@ public class MainActivity extends Activity implements Events.Sink {
             if (u == null) return;
             final String mode = pickMode;
             final boolean hd = pickHd;
+            final int power = pickPower;
             emit("picking", "null");
             new Thread(() -> {
                 try {
@@ -319,6 +366,7 @@ public class MainActivity extends Activity implements Events.Sink {
                     j.put("id", Long.toString(System.currentTimeMillis(), 36));
                     j.put("mode", mode);
                     j.put("hd", hd);
+                    j.put("power", power);
                     j.put("input", name);
                     j.put("status", "bekliyor");
                     j.put("pct", 0);

@@ -20,7 +20,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .blobs i:nth-child(3){width:220px;height:220px;background:#2563EB;left:20%;bottom:-80px;animation-delay:-9s}
 @keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,40px) scale(1.15)}}
 
-.screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px;overflow-y:auto;
+.screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;padding:calc(var(--sat,24px) + 14px) 18px 18px;overflow-y:auto;
   opacity:0;pointer-events:none;transform:translateX(30px);transition:opacity .35s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
 .screen.on{opacity:1;pointer-events:auto;transform:none}
 .screen.back{transform:translateX(-30px)}
@@ -51,7 +51,7 @@ h2{font-size:21px;font-weight:800}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---- indirme hapı ---- */
-#pill{position:fixed;z-index:5;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-80px);transition:transform .45s cubic-bezier(.2,.9,.3,1.3);
+#pill{position:fixed;z-index:5;left:50%;top:calc(var(--sat,24px) + 10px);transform:translate(-50%,-80px);transition:transform .45s cubic-bezier(.2,.9,.3,1.3);
   display:flex;align-items:center;gap:10px;background:#0E0824ee;border:1px solid var(--line);padding:7px 14px 7px 7px;border-radius:40px;backdrop-filter:blur(10px);box-shadow:0 8px 30px #0008}
 #pill.on{transform:translate(-50%,0)}
 .ring{--p:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--yel) calc(var(--p)*1%),#ffffff1c 0);display:grid;place-items:center;position:relative}
@@ -82,6 +82,12 @@ h2{font-size:21px;font-weight:800}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.25s cubic-bezier(.2,.9,.3,1.4)}
 .sw.on{background:var(--ok)}
 .sw.on::after{left:23px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#0006;border-radius:14px;padding:4px}
+.seg button{padding:10px 4px;border-radius:11px;font-weight:800;font-size:14px;color:var(--mute);transition:.25s}
+.seg button.on{background:var(--grad);color:#fff;box-shadow:0 4px 14px -4px #EC4899}
+.note{display:flex;gap:12px;align-items:flex-start;background:#FDE04718;border:1px solid #FDE04755;border-radius:18px;padding:12px 14px;margin:4px 0 0;animation:pop .4s}
+.note small{color:#F1EAC0;line-height:1.4}
+.note button{font-size:16px;opacity:.7;padding:2px 4px}
 .sec{display:flex;align-items:center;margin:20px 0 10px}
 .jobs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:30px}
 .job{border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);position:relative;aspect-ratio:3/4;animation:pop .4s both}
@@ -107,16 +113,16 @@ h2{font-size:21px;font-weight:800}
 .hold{position:absolute;left:50%;top:44%;width:76vw;height:96vw;max-width:380px;max-height:480px;transform:translate(-50%,-50%);border-radius:50%;
   border:6px solid transparent;border-top-color:var(--ok);opacity:0;transition:opacity .2s}
 .hold.on{opacity:1;animation:spin .8s linear infinite}
-.fhead{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0;display:flex;align-items:center;gap:10px;z-index:3}
+.fhead{position:absolute;left:0;right:0;top:0;padding:calc(var(--sat,24px) + 14px) 16px 0;display:flex;align-items:center;gap:10px;z-index:3}
 .close{width:44px;height:44px;border-radius:50%;background:#0008;font-size:22px;display:grid;place-items:center}
 .steps{display:flex;gap:8px;flex:1;justify-content:center}
 .steps i{width:38px;height:38px;border-radius:50%;background:#0008;display:grid;place-items:center;font-style:normal;font-size:18px;border:2px solid #ffffff40;transition:.3s}
 .steps i.on{border-color:var(--yel);transform:scale(1.15)}
 .steps i.ok{background:var(--ok);border-color:var(--ok)}
-.hint{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:3;text-align:center}
+.hint{position:absolute;left:16px;right:16px;bottom:calc(var(--sab,0px) + 96px);z-index:3;text-align:center}
 .hint .h{display:inline-block;background:#0E0824ee;border:1px solid var(--line);padding:14px 20px;border-radius:22px;font-size:19px;font-weight:800;animation:pop .3s}
 .hint .sub{margin-top:8px;color:#fff;opacity:.85;font-size:14px;text-shadow:0 1px 4px #000}
-.fbot{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:3}
+.fbot{position:absolute;left:16px;right:16px;bottom:calc(var(--sab,0px) + 20px);z-index:3}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
 .flash.on{animation:fl .45s}
 @keyframes fl{0%{opacity:.9}100%{opacity:0}}
@@ -131,14 +137,14 @@ h2{font-size:21px;font-weight:800}
 .ba .after{clip-path:inset(0 0 0 var(--x,50%))}
 .ba .line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;background:#fff;box-shadow:0 0 12px #000}
 .ba .knob{position:absolute;top:50%;left:var(--x,50%);transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:#fff;color:#140B2E;display:grid;place-items:center;font-weight:900;box-shadow:0 4px 16px #0008}
-.lbl{position:absolute;top:calc(env(safe-area-inset-top) + 70px);font-size:12px;font-weight:800;background:#0009;padding:5px 10px;border-radius:10px}
-.vbot{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(transparent,#000d 30%);display:grid;gap:10px}
+.lbl{position:absolute;top:calc(var(--sat,24px) + 70px);font-size:12px;font-weight:800;background:#0009;padding:5px 10px;border-radius:10px}
+.vbot{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(var(--sab,0px) + 18px);background:linear-gradient(transparent,#000d 30%);display:grid;gap:10px}
 .simb{display:flex;align-items:center;gap:10px;background:#ffffff14;border-radius:16px;padding:10px 14px}
 .simb .meter{flex:1;height:10px;border-radius:10px;background:#ffffff25;overflow:hidden}
 .simb .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#F87171,#FDE047,#34D399);transition:width 1.2s cubic-bezier(.2,.9,.3,1)}
 
 /* ---- sayfa altı panel, modal, toast ---- */
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg2);border-radius:28px 28px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 22px);
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg2);border-radius:28px 28px 0 0;padding:10px 20px calc(var(--sab,0px) + 22px);
   transform:translateY(110%);transition:transform .4s cubic-bezier(.2,.9,.3,1.1);border-top:1px solid var(--line);max-height:85vh;overflow-y:auto}
 .sheet.on{transform:none}
 .sheet .grab{width:44px;height:5px;border-radius:5px;background:#ffffff40;margin:0 auto 14px}
@@ -147,7 +153,7 @@ h2{font-size:21px;font-weight:800}
 .mrow{margin:12px 0}
 .mrow .bar{height:10px;border-radius:10px;background:#ffffff20;overflow:hidden;margin-top:6px}
 .mrow .bar i{display:block;height:100%;background:var(--grad);width:0;transition:width .5s}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:40;transform:translate(-50%,140px);background:#fff;color:#140B2E;font-weight:800;padding:13px 20px;border-radius:18px;
+#toast{position:fixed;left:50%;bottom:calc(var(--sab,0px) + 26px);z-index:40;transform:translate(-50%,140px);background:#fff;color:#140B2E;font-weight:800;padding:13px 20px;border-radius:18px;
   transition:transform .4s cubic-bezier(.2,.9,.3,1.4);max-width:88vw;text-align:center;box-shadow:0 10px 30px #0009}
 #toast.on{transform:translate(-50%,0)}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
@@ -159,7 +165,7 @@ h2{font-size:21px;font-weight:800}
 <div class="blobs"><i></i><i></i><i></i></div>
 
 <!-- İndirme hapı -->
-<button id="pill" onclick="openSheet('dlSheet')">
+<button id="pill" onclick="if(!S.running)startDl(true);openSheet('dlSheet')">
   <div class="ring" id="pillRing"><b id="pillPct">0</b></div>
   <div style="text-align:left"><div class="t" id="pillT">Hazırlanıyor</div><div class="s" id="pillS">Arka planda iniyor</div></div>
 </button>
@@ -216,6 +222,13 @@ h2{font-size:21px;font-weight:800}
     <div class="sp"><b>HD kalite</b><div class="mute" style="font-size:13px" id="hdSub">Yüz daha net ve gerçekçi olur</div></div>
     <div class="sw" id="hdSw"></div>
   </div>
+
+  <div class="toggle" style="flex-direction:column;align-items:stretch;gap:10px">
+    <div class="row"><span style="font-size:26px">🎯</span><div class="sp"><b>Bana benzerlik</b><div class="mute" style="font-size:13px" id="powSub">Yüz hatların daha baskın olur</div></div></div>
+    <div class="seg" id="pow"><button data-p="0">Doğal</button><button data-p="1">Güçlü</button><button data-p="2">Çok güçlü</button></div>
+  </div>
+
+  <div class="note" id="hairNote"><span style="font-size:26px">💇</span><div class="sp"><b>En iyi sonuç için</b><br><small>Saç, sakal ve kafa şekli seçtiğin fotoğraftan gelir. Saçı ve sakalı sana benzeyen, yüzü öne bakan fotoğraflar seç.</small></div><button onclick="localStorage.hairNote='1';this.parentElement.remove()">✕</button></div>
 
   <div class="sec"><h2 class="sp">Eserlerin</h2><span class="mute" id="jobCount"></span></div>
   <div class="jobs" id="jobs"></div>
@@ -290,8 +303,16 @@ h2{font-size:21px;font-weight:800}
   <h2>Ayarlar</h2>
   <div class="toggle" onclick="goFace()"><span style="font-size:24px">📸</span><div class="sp"><b>Yüzümü yeniden çek</b><div class="mute" style="font-size:13px">Sonuçlar sana tam benzemiyorsa</div></div><span>›</span></div>
   <div class="toggle" onclick="openSheet('dlSheet')"><span style="font-size:24px">📦</span><div class="sp"><b>Dosyalar</b><div class="mute" style="font-size:13px" id="setDl">—</div></div><span>›</span></div>
+  <div class="toggle" onclick="closeSheets();A.askBattery()"><span style="font-size:24px">🔋</span><div class="sp"><b>Arka planda kesintisiz çalış</b><div class="mute" style="font-size:13px">Pil tasarrufu işleri yarıda kesmesin</div></div><span>›</span></div>
   <div class="toggle" onclick="checkUpd()"><span style="font-size:24px">🔄</span><div class="sp"><b>Güncellemeleri kontrol et</b><div class="mute" style="font-size:13px" id="updT">Sürüm —</div></div><span>›</span></div>
   <button class="btn" id="updBtn" style="display:none" onclick="doUpd()">Güncelle</button>
+</div>
+
+<div class="sheet" id="batSheet"><div class="grab"></div>
+  <div class="center"><div class="emoji" style="font-size:64px">🔋</div><h2>Arka planda kesintisiz çalışsın mı?</h2>
+  <p class="big mute" style="margin:10px 0 18px">Bazı telefonlar pil tasarrufu için arka plandaki işleri durduruyor. İzin verirsen indirme ve fotoğraflar sen uygulamadan çıksan da yarıda kalmaz.</p></div>
+  <button class="btn" onclick="closeSheets();A.askBattery()">İzin ver</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="closeSheets()">Şimdi değil</button>
 </div>
 
 <div id="toast"></div>
@@ -299,16 +320,16 @@ h2{font-size:21px;font-weight:800}
 
 <script>
 const $=s=>document.querySelector(s);
-const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){}};
+const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){},batteryOk:()=>true,askBattery(){}};
 window.Android=A;
-let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', stack=[];
+let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', power=+(localStorage.power||2);
 
 /* ---------- ekran geçişleri ---------- */
 function go(id,back){
   document.querySelectorAll('.screen.on').forEach(e=>{e.classList.remove('on');e.classList.toggle('back',!back)});
   const el=$('#'+id); el.classList.remove('back'); el.classList.add('on');
-  cur=id==='view'?cur:cur;
   window.scrollTo(0,0);
+  renderDl();
 }
 function onScreen(id){return $('#'+id).classList.contains('on')}
 window.__back=()=>{
@@ -354,11 +375,11 @@ function autoDl(){
 function renderDl(){
   const t=totals(), all=(S.models||[]).every(m=>m.ready)&&(S.models||[]).length>0;
   const pill=$('#pill');
-  pill.classList.toggle('on',!all&&localStorage.intro==='1');
+  pill.classList.toggle('on',!all&&localStorage.intro==='1'&&onScreen('home'));
   $('#pillRing').style.setProperty('--p',t.p);$('#pillPct').textContent=t.p;
   const dlm=(S.models||[]).find(m=>!m.ready);
   $('#pillT').textContent=S.core?'HD paketi iniyor':'Hazırlanıyor';
-  $('#pillS').textContent=S.running?(dlm?dlm.title+' · '+fmt(t.h)+' / '+fmt(t.t):''):(S.error?'Durdu, dokun':'Sırada bekliyor');
+  $('#pillS').textContent=S.running?(dlm?dlm.title+' · '+fmt(t.h)+' / '+fmt(t.t):''):(A.netType()==='none'?'İnternet bekleniyor':'Duraklatıldı · devam için dokun');
   $('#introDl').textContent=all?'Her şey hazır ✅':'Bu sırada gerekli dosyalar arka planda iniyor ✨ %'+t.p;
   $('#setDl').textContent=all?'Hepsi hazır ('+fmt(t.t)+')':'%'+t.p+' indi';
   const rows=(S.models||[]).map(m=>{const p=m.ready?100:Math.floor(Math.min(m.have,m.size)*100/(m.size||1));
@@ -376,6 +397,9 @@ function render(){
   $('#helloSub').textContent=S.profile?'Ne yapalım bugün?':'Başlamak için yüzünü ekle';
   if(S.tier==='hafif'){hd=false;$('#hdSub').textContent='Telefonun için hızlı mod seçildi';$('#hdSw').parentElement.style.opacity=.5}
   $('#hdSw').classList.toggle('on',hd);
+  document.querySelectorAll('#pow button').forEach(b=>{b.classList.toggle('on',+b.dataset.p===power);b.onclick=e=>{e.stopPropagation();power=+b.dataset.p;localStorage.power=power;buzz(15);render()}});
+  $('#powSub').textContent=['Fotoğraftaki kişiyle doğal karışım','Yüz hatların öne çıkar','Yüz hatların en baskın hâliyle'][power];
+  if(localStorage.hairNote==='1'&&$('#hairNote'))$('#hairNote').remove();
   renderJobs();renderDl();
 }
 function toggleHd(){if(S.tier==='hafif'){toast('Telefonunda hızlı mod daha akıcı çalışır');return}hd=!hd;localStorage.hd=hd?'1':'0';$('#hdSw').classList.toggle('on',hd);buzz(15)}
@@ -393,22 +417,23 @@ function renderJobs(){
     else ov=`<div class="st">${esc(j.text||'Sırada')} · %${j.pct||0}</div><div class="bar"><i style="width:${j.pct||0}%"></i></div>`;
     return `<button class="job ${done||err?'':'work'}" id="j_${j.id}" onclick="openJob('${j.id}')">${done&&j.sim!=null?`<span class="badge">🎯 ${simPct(j.sim)}%</span>`:''}<img src="/pub/${img}" loading="lazy"><div class="ov">${ov}</div></button>`}).join('');
 }
-function simPct(s){return Math.max(1,Math.min(99,Math.round((s-0.15)/0.6*100)))}
+function simPct(s){return Math.max(1,Math.min(97,Math.round((s-0.4)/0.55*100)))}
 
 function startJob(mode){
   S=JSON.parse(A.status());
   if(mode!=='shuffle'&&!S.profile){toast('Önce yüzünü ekleyelim 📸');setTimeout(goFace,500);return}
   if(!S.notif)A.askNotif();
-  A.pick(mode,hd&&S.tier!=='hafif');
+  A.pick(mode,hd&&S.tier!=='hafif',power);
+  if(!localStorage.batAsked&&A.batteryOk&&!A.batteryOk()){localStorage.batAsked='1';setTimeout(()=>openSheet('batSheet'),1500)}
 }
 function openJob(id){
   const j=jobs.find(x=>x.id===id); if(!j)return;
-  if(j.status==='hata'){if(confirm((j.err||'Olmadı')+'\n\nTekrar denensin mi?')){A.retry(id,hd);setTimeout(renderJobs,300)}return}
+  if(j.status==='hata'){if(confirm((j.err||'Olmadı')+'\n\nTekrar denensin mi?')){A.retry(id,hd,power);setTimeout(renderJobs,300)}return}
   if(j.status!=='hazir'){toast('Hazırlanıyor… Bitince bildirim gelecek 🔔');return}
   cur=id;$('#vBefore').src='/pub/'+j.input;$('#vAfter').src='/pub/'+j.result;
   $('#ba').style.setProperty('--x','50%');
   const p=simPct(j.sim||0);$('#simBar').style.width='0';
-  $('#simT').textContent='Benzerlik: %'+p+(p>=70?' · Harika! 🔥':p>=45?' · İyi 👍':' · Yüzünü yeniden çekmeyi dene');
+  $('#simT').textContent='Yüz benzerliği (tahmini): %'+p+(p>=70?' · Harika! 🔥':p>=45?' · İyi 👍':' · "Çok güçlü" ile tekrar dene');
   go('view');setTimeout(()=>$('#simBar').style.width=p+'%',300);
   if(!localStorage['seen_'+id]){localStorage['seen_'+id]='1';confetti()}
 }
@@ -522,7 +547,9 @@ window.addEventListener('appresume',()=>{S=JSON.parse(A.status());renderJobs();r
 $('#updT').textContent='Sürüm '+A.appVersion();
 autoDl();                       // açılır açılmaz arka planda indirmeye başla
 if(localStorage.intro==='1'){go('home');render()}else go('intro');
-setInterval(()=>{if(S.running){S=Object.assign(S,JSON.parse(A.status()));renderDl()}},1500);
+setInterval(()=>{S=Object.assign(S,JSON.parse(A.status()));renderDl()},1500);
+// Telefon arka plandaki indirmeyi durdurduysa (pil tasarrufu) kendiliğinden devam ettir
+setInterval(()=>{const all=(S.models||[]).every(m=>m.ready);if(!all&&!S.running){const n=A.netType();if(n==='wifi'||(n==='cell'&&localStorage.cellOk))A.startModels()}},10000);
 setInterval(()=>{if(onScreen('home')&&jobs.some(j=>j.status==='bekliyor'||j.status==='isleniyor'))renderJobs()},4000);
 </script>
 </body>

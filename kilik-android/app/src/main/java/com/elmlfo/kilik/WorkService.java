@@ -79,7 +79,7 @@ public class WorkService extends Service {
             String mode = job.optString("mode", "biggest");
             if (src == null && !"shuffle".equals(mode)) throw new FaceEngine.UserError("Önce yüzünü ekle.");
             boolean hd = job.optBoolean("hd", true);
-            FaceEngine.Result r = FaceEngine.get(this).process(in, src, mode, hd, (pct, text) -> {
+            FaceEngine.Result r = FaceEngine.get(this).process(in, src, mode, hd, job.optInt("power", 2), (pct, text) -> {
                 patch(id, "isleniyor", pct, text);
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 nm.notify(NID, note(pct, title + " · " + text, null));
