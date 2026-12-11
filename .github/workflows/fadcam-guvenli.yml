@@ -55,7 +55,7 @@ jobs:
           rm -f local.properties "$RUNNER_TEMP/k.jks"
           mkdir -p dist
           find app/build/outputs/apk -name "*.apk" -print
-          for f in $(find app/build/outputs/apk -name "*-release.apk"); do
+          for f in $(find app/build/outputs/apk/default/release -name "*.apk"); do
             case "$f" in
               *universal*) cp "$f" dist/FadCam-Guvenli-universal.apk;;
               *arm64-v8a*) cp "$f" dist/FadCam-Guvenli-arm64.apk;;
@@ -63,6 +63,7 @@ jobs:
             esac
           done
           ls -la dist
+          ls dist/*.apk >/dev/null 2>&1 || { echo 'HATA: APK bulunamadı'; exit 1; }
 
       - name: Güvenlik doğrulaması (internet izni OLMAMALI)
         run: |
