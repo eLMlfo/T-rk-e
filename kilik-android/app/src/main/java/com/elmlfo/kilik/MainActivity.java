@@ -69,6 +69,7 @@ public class MainActivity extends Activity implements Events.Sink {
     private String pickMode = "biggest";
     private boolean pickHd = true;
     private int pickPower = 2;
+    private boolean pickSuper = false;
     private String pendingSaveId;
     private int insTop, insBottom;
 
@@ -192,6 +193,7 @@ public class MainActivity extends Activity implements Events.Sink {
             JSONObject o = Models.status(MainActivity.this);
             try {
                 o.put("profile", Store.profile(MainActivity.this) != null);
+                o.put("ref", new File(Store.pub(MainActivity.this), "ref.jpg").exists());
                 o.put("notif", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
                 o.put("net", netType());
             } catch (Exception ignored) {}
@@ -250,7 +252,8 @@ public class MainActivity extends Activity implements Events.Sink {
 
         /** Galeriden fotoğraf seçtirir ve sıraya iş ekler. mode: biggest | all | shuffle */
         @JavascriptInterface
-        public void pick(String mode, boolean hd, int power) {
+        public void pick(String mode, boolean hd, int power, boolean sup) {
+            pickSuper = sup;
             pickMode = mode;
             pickHd = hd;
             pickPower = power;
@@ -280,11 +283,12 @@ public class MainActivity extends Activity implements Events.Sink {
 
         /** "Yaz, üret": yazılan istekten sahne üretip yüzü yerleştiren iş ekler. */
         @JavascriptInterface
-        public void generate(String prompt, String look, boolean hd, int power) {
+        public void generate(String prompt, String look, boolean hd, int power, boolean sup) {
             try {
                 JSONObject j = new JSONObject();
                 j.put("id", Long.toString(System.currentTimeMillis(), 36));
                 j.put("mode", "gen");
+                j.put("super", sup);
                 j.put("prompt", prompt);
                 j.put("look", look);
                 j.put("hd", hd);
@@ -356,6 +360,12 @@ public class MainActivity extends Activity implements Events.Sink {
                 int w = (int) Math.min(first.getWidth() - x, s), h = (int) Math.min(first.getHeight() - y, s);
                 Bitmap th = Bitmap.createScaledBitmap(Bitmap.createBitmap(first, x, y, w, h), 256, 256 * h / Math.max(1, w), true);
                 Store.writeJpeg(th, new File(Store.pub(this), "profile.jpg"), 90);
+                // Süper benzerlik için saç dahil baş fotoğrafı (en fazla 496 px)
+                float s2 = Math.max(f.x2 - f.x1, f.y2 - f.y1) * 2.3f;
+                int rx = (int) Math.max(0, cx - s2 / 2), ry = (int) Math.max(0, cy - s2 * 0.55f);
+                int rw = (int) Math.min(first.getWidth() - rx, s2), rh = (int) Math.min(first.getHeight() - ry, s2 * 1.15f);
+                Bitmap ref = Generator.fit(Bitmap.createBitmap(first, rx, ry, rw, rh), 496);
+                Store.writeJpeg(ref, new File(Store.pub(this), "ref.jpg"), 93);
             }
             for (Bitmap b : shots) b.recycle();
             profileResult(true, "Yüzün kaydedildi");
@@ -383,6 +393,7 @@ public class MainActivity extends Activity implements Events.Sink {
             final String mode = pickMode;
             final boolean hd = pickHd;
             final int power = pickPower;
+            final boolean sup = pickSuper && "biggest".equals(pickMode);
             emit("picking", "null");
             new Thread(() -> {
                 try {
@@ -392,6 +403,7 @@ public class MainActivity extends Activity implements Events.Sink {
                     j.put("mode", mode);
                     j.put("hd", hd);
                     j.put("power", power);
+                    j.put("super", sup);
                     j.put("input", name);
                     j.put("status", "bekliyor");
                     j.put("pct", 0);

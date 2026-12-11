@@ -588,7 +588,7 @@ public final class FaceEngine {
     }
 
     /** Kullanıcıya gösterilecek, anlaşılır hata. */
-    public static final class UserError extends Exception {
+    public static class UserError extends Exception {
         public UserError(String m) { super(m); }
     }
 }

@@ -74,11 +74,21 @@ public class WorkService extends Service {
         try {
             patch(id, "isleniyor", 2, "Başlıyor");
             String mode0 = job.optString("mode", "biggest");
+            boolean sup = job.optBoolean("super", false);
+            String note = "";
             if ("gen".equals(mode0) && job.optString("input", "").isEmpty()) {
-                patch(id, "isleniyor", 4, "Sahne üretiliyor ✨");
-                NotificationManager nm0 = getSystemService(NotificationManager.class);
-                nm0.notify(NID, note(4, title + " · Sahne üretiliyor", null));
-                String name = Generator.generate(this, id, job.optString("prompt"), job.optString("look"));
+                stepNote(id, title, 4, sup ? "Sahne senin yüz yapınla çiziliyor ✨" : "Sahne üretiliyor ✨");
+                String name;
+                if (sup) {
+                    try {
+                        name = Generator.reference(this, id, job.optString("prompt"));
+                    } catch (Generator.LimitError le) {
+                        note = "Süper hak bitti, normal modda yapıldı";
+                        name = Generator.generate(this, id, job.optString("prompt"), job.optString("look"));
+                    }
+                } else {
+                    name = Generator.generate(this, id, job.optString("prompt"), job.optString("look"));
+                }
                 JSONObject p0 = new JSONObject();
                 p0.put("input", name);
                 Store.update(this, id, p0);
@@ -86,7 +96,32 @@ public class WorkService extends Service {
                 JSONObject jj = Store.find(this, id);
                 if (jj != null) Events.emit("job", jj.toString());
             }
-            in = Store.load(this, job.optString("input"));
+            String work = job.optString("input");
+            if (sup && !"gen".equals(mode0) && "biggest".equals(mode0)) {
+                if (job.optString("base", "").isEmpty()) {
+                    stepNote(id, title, 4, "Fotoğraf senin yüz yapınla yeniden çiziliyor ✨");
+                    Bitmap t = Store.load(this, work);
+                    if (t == null) throw new FaceEngine.UserError("Fotoğraf bulunamadı.");
+                    try {
+                        String base = Generator.edit(this, id, t);
+                        JSONObject p0 = new JSONObject();
+                        p0.put("base", base);
+                        Store.update(this, id, p0);
+                        job.put("base", base);
+                    } catch (Generator.LimitError le) {
+                        note = "Süper hak bitti, normal modda yapıldı";
+                    } finally {
+                        if (t != null) t.recycle();
+                    }
+                }
+                if (!job.optString("base", "").isEmpty()) work = job.optString("base");
+            }
+            if (!note.isEmpty()) {
+                JSONObject pn = new JSONObject();
+                pn.put("note", note);
+                Store.update(this, id, pn);
+            }
+            in = Store.load(this, work);
             if (in == null) throw new FaceEngine.UserError("Fotoğraf bulunamadı.");
             float[] src = Store.profile(this);
             String mode = job.optString("mode", "biggest");
@@ -129,6 +164,12 @@ public class WorkService extends Service {
             if (in != null) in.recycle();
             if ("hafif".equals(Models.tier(this))) FaceEngine.get(this).releaseHeavy();
         }
+    }
+
+    private void stepNote(String id, String title, int pct, String text) {
+        patch(id, "isleniyor", pct, text);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.notify(NID, note(pct, title + " · " + text, null));
     }
 
     private long lastPatch;

@@ -97,7 +97,7 @@ public final class Store {
             JSONObject j = a.optJSONObject(i);
             if (j == null) continue;
             if (id.equals(j.optString("id"))) {
-                for (String k : new String[]{"input", "result"}) {
+                for (String k : new String[]{"input", "result", "base"}) {
                     String p = j.optString(k, "");
                     if (!p.isEmpty()) new File(pub(c), p).delete();
                 }

@@ -11,6 +11,8 @@ on:
 
 jobs:
   models-check:
+    permissions:
+      contents: write
     # Uygulamanın indireceği modellerin adreslerini ve giriş/çıkışlarını doğrular (APK'yı bekletmez).
     runs-on: ubuntu-latest
     steps:
@@ -35,22 +37,36 @@ jobs:
           print('$u', 'IN', [(i.name,d(i)) for i in m.graph.input if i.name not in inits], 'OUT', [(o.name,d(o)) for o in m.graph.output])"
           done
 
-      - name: Yaz-üret sunucusu testi
+      - name: Üretim sunucusu testi (hızlı, süper, fotoğraf)
         run: |
-          code=$(curl -s -m 150 -o r.json -w '%{http_code}' -X POST https://kilik-uret.oneopen773.workers.dev/uret \
-            -H 'x-kilik: iqhuxk1TyExrX_6nPbFiV3XXFzZHr5Ec' -H 'content-type: application/json' \
-            -d '{"prompt":"beni ayın üstünde astronot yap","look":"around 28 years old man, black short hair, clean shaven, no beard","device":"ci-test"}')
-          echo "HTTP $code"
-          python3 -c "
-          import json,base64;r=json.load(open('r.json'))
-          print({k:(v if k!='image' else str(len(v))+' chars') for k,v in r.items()})
-          if r.get('ok'): open('gen.jpg','wb').write(base64.b64decode(r['image']))"
-          ls -la gen.jpg || true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: uret-test
-          path: gen.jpg
-          if-no-files-found: ignore
+          pip install -q pillow
+          cat > t.py <<'PY'
+          import json, base64, io, subprocess, sys
+          from PIL import Image
+          U = "https://kilik-uret.oneopen773.workers.dev/uret"
+          def call(body, out):
+              r = subprocess.run(["curl", "-s", "-m", "180", "-X", "POST", U, "-H", "x-kilik: iqhuxk1TyExrX_6nPbFiV3XXFzZHr5Ec",
+                                  "-H", "content-type: application/json", "--data-binary", "@-"], input=json.dumps(body).encode(), capture_output=True)
+              try: d = json.loads(r.stdout)
+              except Exception: print(out, "YANIT DEĞİL", r.stdout[:300]); return None
+              print(out, {k: (v if k != "image" else str(len(v)) + " chars") for k, v in d.items()})
+              if d.get("ok"): open(out, "wb").write(base64.b64decode(d["image"])); return out
+          def small(p, m=496):
+              im = Image.open(p).convert("RGB"); im.thumbnail((m, m)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
+              return base64.b64encode(b.getvalue()).decode()
+          a = call({"mode": "fast", "prompt": "yakın plan vesikalık gibi düz kameraya bakan genç adam portresi", "look": "around 28 years old man, black short hair, light stubble", "device": "ci-test"}, "t_face.jpg")
+          b = call({"mode": "fast", "prompt": "beni stadyumda futbolcu yap", "look": "around 40 years old man, gray long hair, full beard", "device": "ci-test"}, "t_target.jpg")
+          if a: call({"mode": "ref", "prompt": "beni ayın üstünde astronot yap", "face": small(a), "device": "ci-test"}, "t_ref.jpg")
+          if a and b:
+              im = Image.open(b); call({"mode": "edit", "face": small(a), "target": small(b), "w": im.width, "h": im.height, "device": "ci-test"}, "t_edit.jpg")
+          PY
+          python3 t.py
+          ls -la t_*.jpg || true
+      - name: Test görsellerini kilik-test dalına koy
+        run: |
+          mkdir -p /tmp/tt && cp t_*.jpg /tmp/tt/ 2>/dev/null || true
+          cd /tmp/tt && git init -q && git checkout -q -b kilik-test && git add -A && git -c user.name=ci -c user.email=ci@x commit -qm test || exit 0
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" kilik-test
 
   apk:
     runs-on: ubuntu-latest

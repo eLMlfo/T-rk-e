@@ -51,9 +51,9 @@ h2{font-size:21px;font-weight:800}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---- indirme hapı ---- */
-#pill{position:fixed;z-index:5;left:50%;top:calc(var(--sat,24px) + 10px);transform:translate(-50%,-80px);transition:transform .45s cubic-bezier(.2,.9,.3,1.3);
+#pill{position:fixed;z-index:5;left:50%;top:calc(var(--sat,24px) + 10px);transform:translate(-50%,calc(-100% - 160px));opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.2,.9,.3,1.3),opacity .3s;
   display:flex;align-items:center;gap:10px;background:#0E0824ee;border:1px solid var(--line);padding:7px 14px 7px 7px;border-radius:40px;backdrop-filter:blur(10px);box-shadow:0 8px 30px #0008}
-#pill.on{transform:translate(-50%,0)}
+#pill.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .ring{--p:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--yel) calc(var(--p)*1%),#ffffff1c 0);display:grid;place-items:center;position:relative}
 .ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#0E0824}
 .ring b{position:relative;z-index:1;font-size:10px}
@@ -238,6 +238,12 @@ textarea:focus{border-color:var(--pink)}
     <div class="seg" id="pow"><button data-p="0">Doğal</button><button data-p="1">Güçlü</button><button data-p="2">Çok güçlü</button></div>
   </div>
 
+  <div class="toggle" onclick="toggleSup()" style="border-color:#FDE04766">
+    <span style="font-size:26px">🌟</span>
+    <div class="sp"><b>Süper benzerlik</b><div class="mute" style="font-size:13px" id="supSub">Yüz şeklin, saçın ve sakalınla birlikte yeniden çizilir</div></div>
+    <div class="sw" id="supSw"></div>
+  </div>
+
   <div class="note" id="hairNote"><span style="font-size:26px">💇</span><div class="sp"><b>En iyi sonuç için</b><br><small>Saç, sakal ve kafa şekli seçtiğin fotoğraftan gelir. Saçı ve sakalı sana benzeyen, yüzü öne bakan fotoğraflar seç.</small></div><button onclick="localStorage.hairNote='1';this.parentElement.remove()">✕</button></div>
 
   <div class="sec"><h2 class="sp">Eserlerin</h2><span class="mute" id="jobCount"></span></div>
@@ -248,7 +254,7 @@ textarea:focus{border-color:var(--pink)}
 <!-- YAZ, ÜRET -->
 <section class="screen" id="gen">
   <div class="top" style="margin-top:6px"><button class="close" style="background:#ffffff12" onclick="go('home',true)">←</button><h2 class="sp">Yaz, üret ✨</h2><span class="mute" id="genLeft"></span></div>
-  <p class="mute" style="margin-bottom:12px">Hayalindeki sahneyi yaz. Sahne senin saçın ve sakalınla üretilir, sonra yüzün yerleştirilir.</p>
+  <p class="mute" style="margin-bottom:12px" id="genInfo">Hayalindeki sahneyi yaz. Sahne senin saçın ve sakalınla üretilir, sonra yüzün yerleştirilir.</p>
   <textarea id="genTxt" maxlength="300" placeholder="Örn: Beni ayın üstünde astronot olarak yap"></textarea>
   <div class="chips" id="genChips"></div>
   <div class="toggle" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:14px">
@@ -344,14 +350,23 @@ textarea:focus{border-color:var(--pink)}
   <button class="btn ghost" style="margin-top:10px" onclick="closeSheets()">Şimdi değil</button>
 </div>
 
+<div class="sheet" id="supSheet"><div class="grab"></div>
+  <div class="center"><div class="emoji" style="font-size:64px">🌟</div><h2>Süper benzerlik</h2></div>
+  <p class="big mute" style="margin:10px 0 8px">Bu modda sahne ya da seçtiğin fotoğraf, <b style="color:#fff">yüz fotoğrafın referans alınarak</b> yapay zekâyla yeniden çizilir. Yüz şeklin, çenen, saçın ve sakalın da sana benzer. Sonra telefondaki yüz değiştirici son rötuşu yapar.</p>
+  <div class="note" style="margin:8px 0 14px"><span style="font-size:22px">🔐</span><div class="sp"><small>Bunun için yüz fotoğrafın ve seçtiğin fotoğraf, üretim için Cloudflare'deki sunucumuza gönderilir. Sunucumuz bunları kaydetmez. Normal modda hiçbir fotoğraf telefondan çıkmaz.</small></div></div>
+  <p class="mute" id="supRef" style="font-size:13px;margin-bottom:12px;display:none">💡 En iyi sonuç için yüzünü bir kez yeniden çek (saçın da görünsün).</p>
+  <button class="btn" onclick="localStorage.supOk='1';sup=true;localStorage.sup='1';closeSheets();render();toast('Süper benzerlik açık 🌟')">Anladım, aç</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="closeSheets()">Vazgeç</button>
+</div>
+
 <div id="toast"></div>
 <canvas class="confetti" id="conf"></canvas>
 
 <script>
 const $=s=>document.querySelector(s);
-const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){},batteryOk:()=>true,askBattery(){},generate(){}};
+const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){},batteryOk:()=>true,askBattery(){},generate(){},pick(){}};
 window.Android=A;
-let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', power=+(localStorage.power||2);
+let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', power=+(localStorage.power||2), sup=localStorage.sup==='1';
 
 /* ---------- ekran geçişleri ---------- */
 function go(id,back){
@@ -409,7 +424,7 @@ function renderDl(){
   $('#pillRing').style.setProperty('--p',t.p);$('#pillPct').textContent=t.p;
   const dlm=(S.models||[]).find(m=>!m.ready);
   $('#pillT').textContent=S.core?'HD paketi iniyor':'Hazırlanıyor';
-  $('#pillS').textContent=S.running?(dlm?dlm.title+' · '+fmt(t.h)+' / '+fmt(t.t):''):(A.netType()==='none'?'İnternet bekleniyor':'Duraklatıldı · devam için dokun');
+  $('#pillS').textContent=S.running?(dlm?dlm.title+' · '+fmt(t.h)+' / '+fmt(t.t):''):(S.error?S.error:(A.netType()==='none'?'İnternet bekleniyor':'Duraklatıldı · devam için dokun'));
   $('#introDl').textContent=all?'Her şey hazır ✅':'Bu sırada gerekli dosyalar arka planda iniyor ✨ %'+t.p;
   $('#setDl').textContent=all?'Hepsi hazır ('+fmt(t.t)+')':'%'+t.p+' indi';
   const rows=(S.models||[]).map(m=>{const p=m.ready?100:Math.floor(Math.min(m.have,m.size)*100/(m.size||1));
@@ -427,11 +442,13 @@ function render(){
   $('#helloSub').textContent=S.profile?'Ne yapalım bugün?':'Başlamak için yüzünü ekle';
   if(S.tier==='hafif'){hd=false;$('#hdSub').textContent='Telefonun için hızlı mod seçildi';$('#hdSw').parentElement.style.opacity=.5}
   $('#hdSw').classList.toggle('on',hd);
+  $('#supSw').classList.toggle('on',sup);
   document.querySelectorAll('#pow button').forEach(b=>{b.classList.toggle('on',+b.dataset.p===power);b.onclick=e=>{e.stopPropagation();power=+b.dataset.p;localStorage.power=power;buzz(15);render()}});
   $('#powSub').textContent=['Fotoğraftaki kişiyle doğal karışım','Yüz hatların öne çıkar','Yüz hatların en baskın hâliyle'][power];
   if(localStorage.hairNote==='1'&&$('#hairNote'))$('#hairNote').remove();
   renderJobs();renderDl();
 }
+function toggleSup(){if(!sup&&localStorage.supOk!=='1'){$('#supRef').style.display=S.ref?'none':'block';openSheet('supSheet');return}sup=!sup;localStorage.sup=sup?'1':'0';$('#supSw').classList.toggle('on',sup);buzz(15)}
 function toggleHd(){if(S.tier==='hafif'){toast('Telefonunda hızlı mod daha akıcı çalışır');return}hd=!hd;localStorage.hd=hd?'1':'0';$('#hdSw').classList.toggle('on',hd);buzz(15)}
 function loadJobs(){try{jobs=JSON.parse(A.jobs())}catch(e){jobs=[]}}
 function renderJobs(){
@@ -453,7 +470,8 @@ function startJob(mode){
   S=JSON.parse(A.status());
   if(mode!=='shuffle'&&!S.profile){toast('Önce yüzünü ekleyelim 📸');setTimeout(goFace,500);return}
   if(!S.notif)A.askNotif();
-  A.pick(mode,hd&&S.tier!=='hafif',power);
+  A.pick(mode,hd&&S.tier!=='hafif',power,sup&&mode==='biggest');
+  if(sup&&mode!=='biggest')toast('Süper benzerlik şimdilik sadece tek kişilik fotoğraflarda');
   if(!localStorage.batAsked&&A.batteryOk&&!A.batteryOk()){localStorage.batAsked='1';setTimeout(()=>openSheet('batSheet'),1500)}
 }
 function openJob(id){
@@ -465,7 +483,7 @@ function openJob(id){
   const p=simPct(j.sim||0);$('#simBar').style.width='0';
   $('#simT').textContent='Yüz benzerliği (tahmini): %'+p+(p>=70?' · Harika! 🔥':p>=45?' · İyi 👍':' · "Çok güçlü" ile tekrar dene');
   go('view');setTimeout(()=>$('#simBar').style.width=p+'%',300);
-  if(!localStorage['seen_'+id]){localStorage['seen_'+id]='1';confetti()}
+  if(!localStorage['seen_'+id]){localStorage['seen_'+id]='1';confetti();if(j.note)setTimeout(()=>toast(j.note),900)}
 }
 function delJob(){if(!cur)return;if(!confirm('Bu fotoğraf silinsin mi?'))return;A.removeJob(cur);go('home',true);renderJobs()}
 (function(){const ba=$('#ba');const mv=e=>{const t=e.touches?e.touches[0]:e;const r=ba.getBoundingClientRect();const x=Math.max(0,Math.min(100,(t.clientX-r.left)/r.width*100));ba.style.setProperty('--x',x+'%')};
@@ -482,6 +500,7 @@ function goGen(){
   $('#genChips').innerHTML=IDEAS.map((t,i)=>`<button style="animation-delay:${i*.03}s" onclick="pickIdea(this)">${t}</button>`).join('');
   document.querySelectorAll('.lk').forEach(r=>{const k=r.dataset.k;r.style.display=(k==='b'&&look.g==='woman')?'none':'flex';
     r.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',look[k]===b.dataset.v);b.onclick=()=>{look[k]=b.dataset.v;localStorage.look=JSON.stringify(look);buzz(10);goGen()}})});
+  $('#genInfo').textContent=sup?'🌟 Süper benzerlik açık: sahne doğrudan senin yüz yapınla çizilir, sonra yüzün yerleştirilir.':'Hayalindeki sahneyi yaz. Sahne senin saçın ve sakalınla üretilir, sonra yüzün yerleştirilir.';
   if(!onScreen('gen'))go('gen');
 }
 function pickIdea(b){const t=b.textContent.replace(/^\S+\s/,'');$('#genTxt').value='Beni '+t.toLowerCase()+' olarak yap';buzz(10)}
@@ -490,7 +509,7 @@ function doGen(){
   if(t.length<3){toast('Ne üretelim? Bir şey yaz ✍️');return}
   if(A.netType()==='none'){toast('Sahne üretmek için internet lazım');return}
   if(!S.notif)A.askNotif();
-  A.generate(t,lookEn(),hd&&S.tier!=='hafif',power);
+  A.generate(t,lookEn(),hd&&S.tier!=='hafif',power,sup);
   $('#genTxt').value='';go('home',true);
 }
 
