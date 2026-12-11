@@ -51,14 +51,16 @@ jobs:
               except Exception: print(out, "YANIT DEĞİL", r.stdout[:300]); return None
               print(out, {k: (v if k != "image" else str(len(v)) + " chars") for k, v in d.items()})
               if d.get("ok"): open(out, "wb").write(base64.b64decode(d["image"])); return out
-          def small(p, m=496):
-              im = Image.open(p).convert("RGB"); im.thumbnail((m, m)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
+          def small(p, m=496, head=False):
+              im = Image.open(p).convert("RGB")
+              if head: W, H = im.size; im = im.crop((int(W*.12), 0, int(W*.75), int(H*.62)))
+              im.thumbnail((m, m)); b = io.BytesIO(); im.save(b, "JPEG", quality=92)
               return base64.b64encode(b.getvalue()).decode()
           a = call({"mode": "fast", "prompt": "beni bir kafede kahve içerken çek", "look": "around 28 years old man, black short hair, light stubble", "device": "ci-test"}, "t_face.jpg")
           b = call({"mode": "fast", "prompt": "beni stadyumda futbolcu yap", "look": "around 40 years old man, gray long hair, full beard", "device": "ci-test"}, "t_target.jpg")
-          if a: call({"mode": "ref", "prompt": "beni ayın üstünde astronot yap", "face": small(a), "device": "ci-test"}, "t_ref.jpg")
+          if a: call({"mode": "ref", "prompt": "beni ayın üstünde astronot yap", "face": small(a, head=True), "device": "ci-test"}, "t_ref.jpg")
           if a and b:
-              im = Image.open(b); call({"mode": "edit", "face": small(a), "target": small(b), "w": im.width, "h": im.height, "device": "ci-test"}, "t_edit.jpg")
+              im = Image.open(b); call({"mode": "edit", "face": small(a, head=True), "target": small(b), "w": im.width, "h": im.height, "device": "ci-test"}, "t_edit.jpg")
           PY
           python3 t.py
           ls -la t_*.jpg || true
