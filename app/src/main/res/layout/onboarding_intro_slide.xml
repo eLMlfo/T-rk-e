@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Onboarding 01: the dossier cover. One promise, one subject, no feature dump. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/black"
+    android:clipToPadding="true"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <com.fadcam.ui.widgets.ShowcaseGridLightView
+            android:id="@+id/onboardingSurface"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:lightSubject="@id/ivOnboardingAvatar" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:id="@+id/onboarding_content"
+            android:paddingStart="@dimen/onboarding_dossier_pad"
+            android:paddingEnd="@dimen/onboarding_dossier_pad"
+            android:paddingTop="20dp"
+            android:paddingBottom="@dimen/onboarding_bottom_inset">
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <TextView
+                    android:id="@+id/onboardingPage"
+                    style="@style/ProDossierHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentEnd="true"
+                    android:text="@string/onboarding_dossier_page"
+                    android:textDirection="ltr" />
+
+                <TextView
+                    style="@style/ProDossierHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_alignParentStart="true"
+                    android:layout_marginEnd="8dp"
+                    android:layout_toStartOf="@id/onboardingPage"
+                    android:text="@string/onboarding_dossier_kicker"
+                    android:textAlignment="viewStart" />
+            </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="6dp"
+                android:background="@color/dossier_line" />
+
+            <Space
+                android:layout_width="1dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <FrameLayout
+                android:layout_width="156dp"
+                android:layout_height="142dp"
+                android:layout_gravity="center_horizontal"
+                android:clipChildren="false">
+
+                <ImageView
+                    android:id="@+id/ivOnboardingAvatar"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/toggle_off" />
+
+                <TextView
+                    android:id="@+id/tvOnboardZ1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="16dp"
+                    android:fontFamily="monospace"
+                    android:text="z"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible" />
+
+                <TextView
+                    android:id="@+id/tvOnboardZ2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="6dp"
+                    android:fontFamily="monospace"
+                    android:text="Z"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible" />
+
+                <TextView
+                    android:id="@+id/tvOnboardZ3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-12dp"
+                    android:layout_marginEnd="-4dp"
+                    android:fontFamily="monospace"
+                    android:text="Z"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="23sp"
+                    android:textStyle="bold"
+                    android:visibility="invisible" />
+
+                <TextView
+                    android:id="@+id/tvHiGreeting"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginEnd="0dp"
+                    android:elevation="4dp"
+                    android:fontFamily="monospace"
+                    android:rotation="-10"
+                    android:text="Hi!"
+                    android:textColor="#FFFFFF"
+                    android:textSize="@dimen/onboarding_dossier_title_size"
+                    android:textStyle="bold"
+                    android:visibility="invisible" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/onboardingHeroTitle"
+                style="@style/ProDossierTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center"
+                android:text="@string/onboarding_dossier_title"
+                android:textSize="@dimen/onboarding_dossier_title_size" />
+
+            <TextView
+                style="@style/ProDossierBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/onboarding_dossier_lede"
+                android:textSize="13sp" />
+
+
+            <Space
+                android:layout_width="1dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/onboarding_cred_open"
+                        android:src="@drawable/ic_open_source"
+                        app:tint="@color/pro_gold" />
+
+                    <TextView
+                        style="@style/ProDossierValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_horizontal"
+                        android:text="@string/onboarding_cred_open"
+                        android:textColor="@color/dossier_ink"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/onboarding_cred_ads"
+                        android:src="@drawable/ic_no_ads"
+                        app:tint="@color/pro_gold" />
+
+                    <TextView
+                        style="@style/ProDossierValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_horizontal"
+                        android:text="@string/onboarding_cred_ads"
+                        android:textColor="@color/dossier_ink"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@string/onboarding_cred_track"
+                        android:src="@drawable/ic_no_trackers"
+                        app:tint="@color/pro_gold" />
+
+                    <TextView
+                        style="@style/ProDossierValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_horizontal"
+                        android:text="@string/onboarding_cred_track"
+                        android:textColor="@color/dossier_ink"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Space
+                android:layout_width="1dp"
+                android:layout_height="0dp"
+                android:layout_weight="0.45" />
+
+            <TextView
+                android:id="@+id/tvSwipeInstruction"
+                style="@style/ProDossierLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/onboarding_swipe_instruction"
+                android:textSize="11sp" />
+
+        </LinearLayout>
+    </FrameLayout>
+</ScrollView>

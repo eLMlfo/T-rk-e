@@ -1,0 +1,83 @@
+# FadCam Güvenli: açık kaynak FadCam'in sıkılaştırılmış sürümünü derler ve yayınlar.
+# - İnternet izni yok (uygulama hiçbir veriyi dışarı gönderemez)
+# - "Tüm dosyalara erişim" izni yok
+# - İmza anahtarı repoda DURMAZ: GitHub gizli kasasında (varsa) ya da her derlemede geçici üretilir
+name: fadcam-guvenli
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [fadcam-guvenli]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: İmza anahtarı (repoda değil)
+        env:
+          KS_B64: ${{ secrets.GUVENLI_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.GUVENLI_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; PASS="$KS_PASS"; ALIAS=guvenli
+            echo "KEYMODE=kalici" >> $GITHUB_ENV
+          else
+            PASS=$(openssl rand -base64 30 | tr -dc A-Za-z0-9 | head -c 32); ALIAS=gecici
+            keytool -genkeypair -keystore "$RUNNER_TEMP/k.jks" -alias $ALIAS -storepass "$PASS" -keypass "$PASS" \
+              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=FadCam Guvenli (gecici), C=TR" >/dev/null 2>&1
+            echo "KEYMODE=gecici" >> $GITHUB_ENV
+          fi
+          printf 'KEYSTORE_FILE=%s\nKEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n' "$RUNNER_TEMP/k.jks" "$PASS" "$ALIAS" "$PASS" > local.properties
+
+      - name: Derle
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3; do ./gradlew assembleDefaultRelease --no-daemon --stacktrace && break; echo "tekrar $i"; sleep $((i*30)); done
+          rm -f local.properties "$RUNNER_TEMP/k.jks"
+          mkdir -p dist
+          find app/build/outputs/apk -name "*.apk" -print
+          for f in $(find app/build/outputs/apk -name "*-release.apk"); do
+            case "$f" in
+              *universal*) cp "$f" dist/FadCam-Guvenli-universal.apk;;
+              *arm64-v8a*) cp "$f" dist/FadCam-Guvenli-arm64.apk;;
+              *armeabi-v7a*) cp "$f" dist/FadCam-Guvenli-armv7.apk;;
+            esac
+          done
+          ls -la dist
+
+      - name: Güvenlik doğrulaması (internet izni OLMAMALI)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in dist/*.apk; do
+            echo "== $f"
+            "$BT/aapt2" dump badging "$f" | grep -E "^package|application-label:" 
+            "$BT/aapt2" dump permissions "$f" | sed 's/^/  /'
+            if "$BT/aapt2" dump permissions "$f" | grep -qE "android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE)"; then
+              echo "HATA: yasaklı izin APK'da!"; exit 1
+            fi
+            "$BT/apksigner" verify --print-certs "$f" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          UP=$(cat .upstream-commit)
+          gh release delete fadcam-guvenli -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create fadcam-guvenli dist/*.apk dist/SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "FadCam Güvenli (internetsiz, sıkılaştırılmış)" \
+            --notes "Açık kaynak FadCam (github.com/anonfaded/FadCam, commit $UP, GPL-3.0) kaynağından derlendi.
+          Değişiklikler: internet izni kaldırıldı, tüm dosyalara erişim izni kaldırıldı, uygulama kimliği com.fadcam.guvenli.
+          İmza: $KEYMODE anahtar. APK'larda yasaklı izin olmadığı derleme sırasında otomatik doğrulandı.
+          build: ${{ github.run_number }}"

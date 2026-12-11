@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mode_switcher_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/home_switcher_margin_h"
+    android:layout_marginTop="@dimen/home_switcher_margin_top"
+    android:layout_marginEnd="@dimen/home_switcher_margin_h"
+    android:layout_marginBottom="0dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:background="@drawable/segmented_control_background">
+
+    <View
+        android:id="@+id/segment_active_indicator"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/home_switcher_height"
+        android:background="@drawable/segment_active_background" />
+
+    <LinearLayout
+        android:id="@+id/mode_switcher_segments"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" android:clipChildren="false" android:clipToPadding="false">
+
+        <!-- FadCam Segment -->
+        <FrameLayout android:id="@+id/segment_fadcam" android:layout_width="0dp" android:layout_height="@dimen/home_switcher_height" android:layout_weight="1" android:clickable="true" android:focusable="true"
+            android:nextFocusUp="@+id/btnGetPro"
+            android:nextFocusDown="@+id/rowCamera" android:clipChildren="false" android:clipToPadding="false">
+
+            <TextView android:id="@+id/text_fadcam" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="FadCam" android:textSize="@dimen/home_switcher_text" />
+        </FrameLayout>
+
+        <!-- FadRec Segment -->
+        <FrameLayout android:id="@+id/segment_fadrec" android:layout_width="0dp" android:layout_height="@dimen/home_switcher_height" android:layout_weight="1" android:clickable="true" android:focusable="true"
+            android:nextFocusUp="@+id/btnGetPro"
+            android:nextFocusDown="@+id/rowCamera" android:clipChildren="false" android:clipToPadding="false">
+
+            <TextView android:id="@+id/text_fadrec" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="FadRec" android:textSize="@dimen/home_switcher_text" />
+
+            <!-- NEW Badge for FadRec -->
+        </FrameLayout>
+
+        <!-- FadMic Segment -->
+        <FrameLayout android:id="@+id/segment_fadmic" android:layout_width="0dp" android:layout_height="@dimen/home_switcher_height" android:layout_weight="1" android:clickable="true" android:focusable="true"
+            android:nextFocusUp="@+id/btnGetPro"
+            android:nextFocusDown="@+id/rowCamera" android:clipChildren="false" android:clipToPadding="false">
+
+            <TextView android:id="@+id/text_fadmic" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="FadMic" android:textSize="@dimen/home_switcher_text" />
+        </FrameLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

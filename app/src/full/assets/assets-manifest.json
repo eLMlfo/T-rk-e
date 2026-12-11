@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "assetSet": "assets-v1.0",
+  "baseUrl": "https://github.com/fadsec-lab/fadcam-assets/releases/download/assets-v1.0/",
+  "assets": [
+    {
+      "id": "opencv",
+      "abi": "arm64-v8a",
+      "file": "opencv-5.1.0-arm64-v8a.zip",
+      "sha256": "24a688b1da3a670865cc0453676484e75a5de4d4752c4ddfed4923e494bbfb56",
+      "size": 12533548,
+      "license": "Apache-2.0",
+      "name": "OpenCV",
+      "version": "5.1.0",
+      "members": [
+        "libc++_shared.so",
+        "libopencv_java5.so"
+      ],
+      "installedSize": 33995904
+    },
+    {
+      "id": "ffmpeg",
+      "abi": "arm64-v8a",
+      "file": "ffmpeg-kit-full-6.0.2-lts-arm64-v8a.zip",
+      "sha256": "1af77e1bbb4618c4ce4d0942b7cba9f058ab86c073b0fc700700eb7cbd1df38e",
+      "size": 12572283,
+      "license": "GPL-3.0",
+      "name": "ffmpeg-kit-full",
+      "version": "6.0-2.LTS",
+      "members": [
+        "libavcodec.so",
+        "libavdevice.so",
+        "libavfilter.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libc++_shared.so",
+        "libffmpegkit.so",
+        "libffmpegkit_abidetect.so",
+        "libswresample.so",
+        "libswscale.so"
+      ],
+      "installedSize": 25829000
+    },
+    {
+      "id": "opencv",
+      "abi": "armeabi-v7a",
+      "file": "opencv-5.1.0-armeabi-v7a.zip",
+      "sha256": "532c2217c8d23401ce153db3ed3c2bf97c443adce284e01b5e3586f33ca1af12",
+      "size": 10224109,
+      "license": "Apache-2.0",
+      "name": "OpenCV",
+      "version": "5.1.0",
+      "members": [
+        "libc++_shared.so",
+        "libopencv_java5.so"
+      ],
+      "installedSize": 21779464
+    },
+    {
+      "id": "ffmpeg",
+      "abi": "armeabi-v7a",
+      "file": "ffmpeg-kit-full-6.0.2-lts-armeabi-v7a.zip",
+      "sha256": "78702cb470ff98cd5992a3af5abab13c17f512a76363b64d215f074a22aa4e20",
+      "size": 11988702,
+      "license": "GPL-3.0",
+      "name": "ffmpeg-kit-full",
+      "version": "6.0-2.LTS",
+      "members": [
+        "libavcodec.so",
+        "libavdevice.so",
+        "libavfilter.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libc++_shared.so",
+        "libffmpegkit.so",
+        "libffmpegkit_abidetect.so",
+        "libswresample.so",
+        "libswscale.so"
+      ],
+      "installedSize": 23272568
+    },
+    {
+      "id": "models",
+      "abi": "universal",
+      "file": "rfdetr-nano-v1.0.zip",
+      "sha256": "1017bdc43769273d4cfe2d1aed12cc8a030b22ee26384d9ce86dfed976b50832",
+      "size": 50889662,
+      "license": "Apache-2.0",
+      "name": "RF-DETR Nano",
+      "version": "1.0",
+      "members": [
+        "rfdetr-nano-v1.0-graph-a.tflite",
+        "rfdetr-nano-v1.0-graph-b.tflite"
+      ],
+      "installedSize": 56229136
+    }
+  ]
+}
