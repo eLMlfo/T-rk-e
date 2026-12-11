@@ -85,26 +85,32 @@ public class RecorderService extends LifecycleService {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         super.onStartCommand(intent, flags, startId);
-        String action = intent == null ? ACTION_START : intent.getAction();
-        if (ACTION_STOP.equals(action)) {
-            stopRecording();
-            return START_NOT_STICKY;
-        }
-        // START
-        startForegroundSafe(note("Hazırlanıyor…", false));
-        if (!recording) {
-            if (!hasCamera()) {
-                lastError = "Kamera izni yok";
-                Events.emit("rec", state());
-                stopSelf();
+        try {
+            String action = intent == null ? ACTION_START : intent.getAction();
+            if (ACTION_STOP.equals(action)) {
+                stopRecording();
                 return START_NOT_STICKY;
             }
-            lastError = null;
-            stopping = false;
-            acquireWake();
-            setupAndStart();
+            // START
+            startForegroundSafe(note("Hazırlanıyor…", false));
+            if (!recording) {
+                if (!hasCamera()) {
+                    lastError = "Kamera izni yok";
+                    Events.emit("rec", state());
+                    stopForeground(true);
+                    stopSelf();
+                    return START_NOT_STICKY;
+                }
+                lastError = null;
+                stopping = false;
+                acquireWake();
+                setupAndStart();
+            }
+        } catch (Throwable t) {
+            fail("Başlatılamadı: " + t.getMessage());
         }
-        return START_STICKY;
+        // START_NOT_STICKY: çökerse sistem yeniden başlatıp döngüye sokmaz.
+        return START_NOT_STICKY;
     }
 
     private boolean hasCamera() {

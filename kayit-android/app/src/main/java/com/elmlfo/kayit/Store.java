@@ -32,7 +32,8 @@ public final class Store {
     }
 
     public static File thumbsDir(Context c) {
-        File d = new File(c.getExternalFilesDir(null), "thumbs");
+        // Dahili depolamada olmalı: WebView'in asset yükleyicisi dış klasörü reddedip çöküyor.
+        File d = new File(c.getFilesDir(), "thumbs");
         d.mkdirs();
         return d;
     }

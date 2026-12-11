@@ -81,6 +81,11 @@ public class MainActivity extends Activity implements Events.Sink {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) {}
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                showCrashIfAny();
+            }
         });
 
         Events.set(this);
@@ -97,6 +102,18 @@ public class MainActivity extends Activity implements Events.Sink {
     @Override
     public void emit(String name, String json) {
         js("window.__ev&&window.__ev(" + JSONObject.quote(name) + "," + json + ")");
+    }
+
+    private void showCrashIfAny() {
+        try {
+            File f = App.crashFile(this);
+            if (!f.exists()) return;
+            byte[] b = new byte[(int) Math.min(f.length(), 6000)];
+            try (InputStream in = new java.io.FileInputStream(f)) { in.read(b); }
+            String txt = new String(b, StandardCharsets.UTF_8);
+            f.delete();
+            emit("crash", JSONObject.quote(txt));
+        } catch (Exception ignored) {}
     }
 
     /* ---------- köprü ---------- */

@@ -178,6 +178,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
   <button class="btn" id="updBtn" style="display:none" onclick="doUpd()">Güncelle</button>
 </div>
 
+<div id="crash" style="display:none;position:fixed;inset:0;z-index:80;background:#140608;padding:calc(env(safe-area-inset-top) + 20px) 18px 20px;overflow-y:auto">
+  <h2 style="color:#F43F5E;font-size:18px;margin-bottom:6px">⚠️ Uygulama bir hata verdi</h2>
+  <p style="color:#E6ECF5;font-size:13px;margin-bottom:12px">Bu ekranın fotoğrafını Claude'a gönder, düzelteyim.</p>
+  <pre id="crashTxt" style="white-space:pre-wrap;word-break:break-word;background:#000;border:1px solid #3a1a1f;border-radius:12px;padding:12px;font-size:11px;color:#FCA5A5;line-height:1.4"></pre>
+  <button class="btn" style="margin-top:14px" onclick="$('#crash').style.display='none'">Kapat ve devam et</button>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -341,6 +348,7 @@ window.__updState=(st,p)=>{const b=$('#updBtn');b.style.display='flex';b.textCon
 window.__ev=(name,d)=>{
   if(name==='rec'){ S=Object.assign(S,d); refresh(); if(d.error)toast('⚠️ '+d.error); }
   else if(name==='segment'||name==='removed'){ renderClips(); refresh(); }
+  else if(name==='crash'){ $('#crashTxt').textContent=d; $('#crash').style.display='block'; }
   else if(name==='toast'){ toast(d); }
   else if(name==='perms'){ S=Object.assign(S,JSON.parse(typeof d==='string'?d:JSON.stringify(d))); render(); }
   else if(name==='upd'){
