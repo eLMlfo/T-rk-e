@@ -105,24 +105,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public String appVersion() { return versionName() + " (" + versionCode() + ")"; }
 
         @JavascriptInterface
-        public String status() {
-            JSONObject o = new JSONObject();
-            try {
-                o.put("recording", RecorderService.recording);
-                o.put("startedAt", RecorderService.startedAt);
-                o.put("error", RecorderService.lastError == null ? JSONObject.NULL : RecorderService.lastError);
-                o.put("cam", perm(Manifest.permission.CAMERA));
-                o.put("mic", perm(Manifest.permission.RECORD_AUDIO));
-                o.put("notif", Build.VERSION.SDK_INT < 33 || perm(Manifest.permission.POST_NOTIFICATIONS));
-                o.put("battery", batteryOk());
-                File d = Store.dir(MainActivity.this);
-                o.put("free", d.getUsableSpace());
-                o.put("total", d.getTotalSpace());
-                o.put("used", Store.totalBytes(MainActivity.this));
-                o.put("prefs", prefsJson());
-            } catch (Exception ignored) {}
-            return o.toString();
-        }
+        public String status() { return statusJson(); }
 
         @JavascriptInterface
         public String prefs() { return prefsJson().toString(); }
@@ -200,10 +183,7 @@ public class MainActivity extends Activity implements Events.Sink {
         public void deleteClip(String name) { Store.delete(MainActivity.this, name); }
 
         @JavascriptInterface
-        public boolean batteryOk() {
-            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-            return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
-        }
+        public boolean batteryOk() { return MainActivity.this.batteryOk(); }
 
         @JavascriptInterface
         public void askBattery() {
@@ -229,6 +209,30 @@ public class MainActivity extends Activity implements Events.Sink {
 
         @JavascriptInterface
         public void installUpdate(String url) { runOnUiThread(() -> startInstall(url)); }
+    }
+
+    private String statusJson() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("recording", RecorderService.recording);
+            o.put("startedAt", RecorderService.startedAt);
+            o.put("error", RecorderService.lastError == null ? JSONObject.NULL : RecorderService.lastError);
+            o.put("cam", perm(Manifest.permission.CAMERA));
+            o.put("mic", perm(Manifest.permission.RECORD_AUDIO));
+            o.put("notif", Build.VERSION.SDK_INT < 33 || perm(Manifest.permission.POST_NOTIFICATIONS));
+            o.put("battery", batteryOk());
+            File d = Store.dir(this);
+            o.put("free", d.getUsableSpace());
+            o.put("total", d.getTotalSpace());
+            o.put("used", Store.totalBytes(this));
+            o.put("prefs", prefsJson());
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    private boolean batteryOk() {
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
     }
 
     private JSONObject prefsJson() {
@@ -267,7 +271,7 @@ public class MainActivity extends Activity implements Events.Sink {
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
         boolean cam = perm(Manifest.permission.CAMERA);
-        emit("perms", status());
+        emit("perms", statusJson());
         if (code == REQ_PERM_START && cam) {
             RecorderService.start(this);
         } else if (code == REQ_PERM_START && !cam) {
