@@ -10,3 +10,4 @@ Yapılan değişiklikler:
 - `design-assets/` klasörü ve resmî CI iş akışları çıkarıldı (derlemede kullanılmıyor).
 
 İnternet gerektiren özellikler (uzaktan/canlı yayın, güncelleme kontrolü, adresli konum damgası, hava durumu) bu sürümde çalışmaz.
+- Derleme, yazarın yamalı Media3 kütüphanesini (github.com/anonfaded/media3-patched) sabit bir commit'ten (6edf3a0) çeker.

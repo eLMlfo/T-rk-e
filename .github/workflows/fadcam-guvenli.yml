@@ -23,6 +23,15 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Yamalı Media3 (sabit sürüm)
+        run: |
+          # FadCam'in derlenmesi için gereken yamalı Media3; belirli bir commit'e sabitlendi.
+          M3_SHA=6edf3a00c725c1324187533991dacf236ecb1aa7
+          git init -q /tmp/media3-patched
+          git -C /tmp/media3-patched fetch -q --depth 1 https://github.com/anonfaded/media3-patched.git $M3_SHA
+          git -C /tmp/media3-patched checkout -q FETCH_HEAD
+          echo "media3-patched @ $(git -C /tmp/media3-patched rev-parse HEAD)"
+
       - name: İmza anahtarı (repoda değil)
         env:
           KS_B64: ${{ secrets.GUVENLI_KEYSTORE_B64 }}
@@ -77,7 +86,7 @@ jobs:
           gh release delete fadcam-guvenli -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create fadcam-guvenli dist/*.apk dist/SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "FadCam Güvenli (internetsiz, sıkılaştırılmış)" \
-            --notes "Açık kaynak FadCam (github.com/anonfaded/FadCam, commit $UP, GPL-3.0) kaynağından derlendi.
+            --notes "Açık kaynak FadCam (github.com/anonfaded/FadCam, commit $UP, GPL-3.0) ve media3-patched (commit 6edf3a0) kaynağından derlendi.
           Değişiklikler: internet izni kaldırıldı, tüm dosyalara erişim izni kaldırıldı, uygulama kimliği com.fadcam.guvenli.
           İmza: $KEYMODE anahtar. APK'larda yasaklı izin olmadığı derleme sırasında otomatik doğrulandı.
           build: ${{ github.run_number }}"
