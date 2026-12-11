@@ -145,18 +145,21 @@ public class MainActivity extends Activity implements Events.Sink {
 
         @JavascriptInterface
         public void start() {
-            if (!perm(Manifest.permission.CAMERA)) {
-                requestStart();
-                return;
-            }
-            RecorderService.start(MainActivity.this);
+            runOnUiThread(() -> {
+                if (!perm(Manifest.permission.CAMERA)) {
+                    requestStart();
+                } else {
+                    RecorderService.start(MainActivity.this);
+                    emit("toast", JSONObject.quote("Kayıt başlatılıyor…"));
+                }
+            });
         }
 
         @JavascriptInterface
-        public void stop() { RecorderService.stop(MainActivity.this); }
+        public void stop() { runOnUiThread(() -> RecorderService.stop(MainActivity.this)); }
 
         @JavascriptInterface
-        public void requestPerms() { requestStart(); }
+        public void requestPerms() { runOnUiThread(() -> requestStart()); }
 
         @JavascriptInterface
         public String clips() { return Store.listJson(MainActivity.this).toString(); }
