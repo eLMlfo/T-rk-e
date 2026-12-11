@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- iki yüz: biri beyaz biri sarı, ortada değişim okları -->
+    <path android:fillColor="#FFFFFF" android:pathData="M44,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0"/>
+    <path android:fillColor="#FDE047" android:pathData="M64,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0"/>
+    <path android:fillColor="#140B2E" android:pathData="M39,51m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M49,51m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M59,51m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M69,51m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0"/>
+    <path android:fillColor="#140B2E" android:pathData="M38,58 Q44,64 50,58 L50,59 Q44,66 38,59 Z M58,58 Q64,64 70,58 L70,59 Q64,66 58,59 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M46,34 L62,34 L62,30 L70,37 L62,44 L62,40 L46,40 Z"/>
+    <path android:fillColor="#FDE047" android:pathData="M62,74 L46,74 L46,78 L38,71 L46,64 L46,68 L62,68 Z"/>
+</vector>

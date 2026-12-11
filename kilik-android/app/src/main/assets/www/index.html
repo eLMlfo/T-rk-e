@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kılık</title>
+<style>
+:root{
+  --bg:#140B2E;--bg2:#1E1145;--card:#26175A;--line:#3B2A7A;
+  --tx:#F6F2FF;--mute:#B9AEE0;--pri:#8B5CF6;--pink:#EC4899;--yel:#FDE047;--ok:#34D399;--bad:#F87171;
+  --grad:linear-gradient(135deg,#8B5CF6,#EC4899);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.blobs{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.blobs i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;animation:float 14s ease-in-out infinite}
+.blobs i:nth-child(1){width:320px;height:320px;background:#7C3AED;left:-90px;top:-60px}
+.blobs i:nth-child(2){width:260px;height:260px;background:#EC4899;right:-80px;top:30%;animation-delay:-5s}
+.blobs i:nth-child(3){width:220px;height:220px;background:#2563EB;left:20%;bottom:-80px;animation-delay:-9s}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,40px) scale(1.15)}}
+
+.screen{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 14px) 18px 18px;overflow-y:auto;
+  opacity:0;pointer-events:none;transform:translateX(30px);transition:opacity .35s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.screen.on{opacity:1;pointer-events:auto;transform:none}
+.screen.back{transform:translateX(-30px)}
+h1{font-size:28px;font-weight:800;letter-spacing:-.5px}
+h2{font-size:21px;font-weight:800}
+.mute{color:var(--mute)}
+.big{font-size:17px;line-height:1.45}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px 18px;border-radius:20px;font-weight:800;font-size:17px;
+  background:var(--grad);box-shadow:0 10px 30px -10px #EC4899aa;transition:transform .15s}
+.btn:active{transform:scale(.96)}
+.btn.ghost{background:#ffffff12;box-shadow:none;border:1px solid var(--line)}
+.btn.small{padding:11px 14px;font-size:15px;border-radius:14px;width:auto}
+.row{display:flex;gap:10px;align-items:center}
+.sp{flex:1}
+
+/* ---- tanıtım ---- */
+#intro{justify-content:space-between;text-align:center}
+.slides{flex:1;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:0;transform:scale(.9);transition:.45s}
+.slide.on{opacity:1;transform:none}
+.emoji{font-size:96px;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-12px) rotate(4deg)}}
+.dots{display:flex;gap:8px;justify-content:center;margin:14px 0}
+.dots i{width:8px;height:8px;border-radius:9px;background:#ffffff40;transition:.3s}
+.dots i.on{width:26px;background:var(--yel)}
+.swap-demo{display:flex;align-items:center;gap:14px;font-size:64px}
+.swap-demo span:nth-child(2){font-size:34px;animation:spin 2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- indirme hapı ---- */
+#pill{position:fixed;z-index:5;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-80px);transition:transform .45s cubic-bezier(.2,.9,.3,1.3);
+  display:flex;align-items:center;gap:10px;background:#0E0824ee;border:1px solid var(--line);padding:7px 14px 7px 7px;border-radius:40px;backdrop-filter:blur(10px);box-shadow:0 8px 30px #0008}
+#pill.on{transform:translate(-50%,0)}
+.ring{--p:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--yel) calc(var(--p)*1%),#ffffff1c 0);display:grid;place-items:center;position:relative}
+.ring::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#0E0824}
+.ring b{position:relative;z-index:1;font-size:10px}
+#pill .t{font-size:13px;font-weight:700}
+#pill .s{font-size:11px;color:var(--mute)}
+
+/* ---- ana ekran ---- */
+.top{display:flex;align-items:center;gap:12px;margin:46px 0 18px}
+.avatar{width:58px;height:58px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-size:28px;overflow:hidden;flex:none;border:3px solid #ffffff30}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.hero{background:var(--grad);border-radius:26px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden;animation:pop .5s cubic-bezier(.2,.9,.3,1.4)}
+.hero::after{content:"🙂";position:absolute;right:-10px;bottom:-24px;font-size:110px;opacity:.25;animation:bob 3s ease-in-out infinite}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:138px;position:relative;overflow:hidden;
+  transition:transform .15s;animation:pop .5s both cubic-bezier(.2,.9,.3,1.4)}
+.tile:active{transform:scale(.95)}
+.tile .ic{font-size:38px}
+.tile b{font-size:16px}
+.tile small{color:var(--mute);font-size:12.5px;line-height:1.35}
+.tile.wide{grid-column:span 2;min-height:auto;flex-direction:row;align-items:center}
+.tile.soon{opacity:.55}
+.tag{position:absolute;top:10px;right:10px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:8px;background:var(--yel);color:#140B2E}
+.toggle{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:14px 0}
+.sw{width:50px;height:30px;border-radius:30px;background:#ffffff25;position:relative;transition:.25s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.25s cubic-bezier(.2,.9,.3,1.4)}
+.sw.on{background:var(--ok)}
+.sw.on::after{left:23px}
+.sec{display:flex;align-items:center;margin:20px 0 10px}
+.jobs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:30px}
+.job{border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);position:relative;aspect-ratio:3/4;animation:pop .4s both}
+.job img{width:100%;height:100%;object-fit:cover;display:block}
+.job .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;background:linear-gradient(transparent 40%,#000a)}
+.job .bar{height:6px;border-radius:6px;background:#ffffff30;overflow:hidden;margin-top:6px}
+.job .bar i{display:block;height:100%;background:var(--yel);width:0;transition:width .5s}
+.job.work img{filter:blur(3px) brightness(.6)}
+.job.work::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(110deg,transparent 30%,#ffffff22 50%,transparent 70%);background-size:250% 100%;animation:shim 1.4s linear infinite}
+@keyframes shim{from{background-position:150% 0}to{background-position:-100% 0}}
+.job .st{font-size:12px;font-weight:700}
+.job .badge{position:absolute;top:8px;left:8px;z-index:2;background:#000a;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:800}
+.empty{grid-column:span 2;text-align:center;padding:26px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
+
+/* ---- yüz çekimi ---- */
+#face{padding:0;background:#000}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.mask{position:absolute;inset:0;pointer-events:none}
+.oval{position:absolute;left:50%;top:44%;width:68vw;height:88vw;max-width:340px;max-height:440px;transform:translate(-50%,-50%);border-radius:50%;
+  box-shadow:0 0 0 2000px #140B2Ecc;border:4px dashed #ffffff90;transition:border-color .25s, transform .25s}
+.oval.good{border:5px solid var(--ok);transform:translate(-50%,-50%) scale(1.03)}
+.oval.bad{border-color:var(--yel)}
+.hold{position:absolute;left:50%;top:44%;width:76vw;height:96vw;max-width:380px;max-height:480px;transform:translate(-50%,-50%);border-radius:50%;
+  border:6px solid transparent;border-top-color:var(--ok);opacity:0;transition:opacity .2s}
+.hold.on{opacity:1;animation:spin .8s linear infinite}
+.fhead{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0;display:flex;align-items:center;gap:10px;z-index:3}
+.close{width:44px;height:44px;border-radius:50%;background:#0008;font-size:22px;display:grid;place-items:center}
+.steps{display:flex;gap:8px;flex:1;justify-content:center}
+.steps i{width:38px;height:38px;border-radius:50%;background:#0008;display:grid;place-items:center;font-style:normal;font-size:18px;border:2px solid #ffffff40;transition:.3s}
+.steps i.on{border-color:var(--yel);transform:scale(1.15)}
+.steps i.ok{background:var(--ok);border-color:var(--ok)}
+.hint{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:3;text-align:center}
+.hint .h{display:inline-block;background:#0E0824ee;border:1px solid var(--line);padding:14px 20px;border-radius:22px;font-size:19px;font-weight:800;animation:pop .3s}
+.hint .sub{margin-top:8px;color:#fff;opacity:.85;font-size:14px;text-shadow:0 1px 4px #000}
+.fbot{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);z-index:3}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
+.flash.on{animation:fl .45s}
+@keyframes fl{0%{opacity:.9}100%{opacity:0}}
+.tips{display:grid;gap:10px;margin:18px 0}
+.tip{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px;font-size:15.5px;animation:pop .4s both}
+.tip span{font-size:28px}
+
+/* ---- sonuç ---- */
+#view{padding:0;background:#000}
+.ba{position:absolute;inset:0;overflow:hidden;touch-action:none}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ba .after{clip-path:inset(0 0 0 var(--x,50%))}
+.ba .line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;background:#fff;box-shadow:0 0 12px #000}
+.ba .knob{position:absolute;top:50%;left:var(--x,50%);transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;background:#fff;color:#140B2E;display:grid;place-items:center;font-weight:900;box-shadow:0 4px 16px #0008}
+.lbl{position:absolute;top:calc(env(safe-area-inset-top) + 70px);font-size:12px;font-weight:800;background:#0009;padding:5px 10px;border-radius:10px}
+.vbot{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(transparent,#000d 30%);display:grid;gap:10px}
+.simb{display:flex;align-items:center;gap:10px;background:#ffffff14;border-radius:16px;padding:10px 14px}
+.simb .meter{flex:1;height:10px;border-radius:10px;background:#ffffff25;overflow:hidden}
+.simb .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#F87171,#FDE047,#34D399);transition:width 1.2s cubic-bezier(.2,.9,.3,1)}
+
+/* ---- sayfa altı panel, modal, toast ---- */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg2);border-radius:28px 28px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 22px);
+  transform:translateY(110%);transition:transform .4s cubic-bezier(.2,.9,.3,1.1);border-top:1px solid var(--line);max-height:85vh;overflow-y:auto}
+.sheet.on{transform:none}
+.sheet .grab{width:44px;height:5px;border-radius:5px;background:#ffffff40;margin:0 auto 14px}
+.shade{position:fixed;inset:0;z-index:19;background:#0008;opacity:0;pointer-events:none;transition:.3s}
+.shade.on{opacity:1;pointer-events:auto}
+.mrow{margin:12px 0}
+.mrow .bar{height:10px;border-radius:10px;background:#ffffff20;overflow:hidden;margin-top:6px}
+.mrow .bar i{display:block;height:100%;background:var(--grad);width:0;transition:width .5s}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);z-index:40;transform:translate(-50%,140px);background:#fff;color:#140B2E;font-weight:800;padding:13px 20px;border-radius:18px;
+  transition:transform .4s cubic-bezier(.2,.9,.3,1.4);max-width:88vw;text-align:center;box-shadow:0 10px 30px #0009}
+#toast.on{transform:translate(-50%,0)}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+.spinner{width:56px;height:56px;border-radius:50%;border:6px solid #ffffff25;border-top-color:var(--yel);animation:spin .8s linear infinite;margin:10px auto}
+.center{text-align:center}
+</style>
+</head>
+<body>
+<div class="blobs"><i></i><i></i><i></i></div>
+
+<!-- İndirme hapı -->
+<button id="pill" onclick="openSheet('dlSheet')">
+  <div class="ring" id="pillRing"><b id="pillPct">0</b></div>
+  <div style="text-align:left"><div class="t" id="pillT">Hazırlanıyor</div><div class="s" id="pillS">Arka planda iniyor</div></div>
+</button>
+
+<!-- TANITIM -->
+<section class="screen" id="intro">
+  <div class="slides">
+    <div class="slide on">
+      <div class="swap-demo"><span>😎</span><span>🔄</span><span>🤠</span></div>
+      <h1>Kılık'a hoş geldin!</h1>
+      <p class="big mute">Yüzünü istediğin fotoğrafa koy, arkadaşlarınla yüz değiştir, kahkahaya hazır ol.</p>
+    </div>
+    <div class="slide">
+      <div class="emoji">🔒</div>
+      <h1>Fotoğrafın telefondan çıkmaz</h1>
+      <p class="big mute">Her şey senin telefonunda yapılır. Hiçbir sunucuya yüklemiyoruz, internetsiz de çalışır.</p>
+    </div>
+    <div class="slide">
+      <div class="emoji">⏳</div>
+      <h1>Beklemek yok</h1>
+      <p class="big mute">Fotoğrafı seç, uygulamayı kapat. Hazır olunca sana bildirimle haber veririz.</p>
+    </div>
+  </div>
+  <div>
+    <div class="dots" id="dots"><i class="on"></i><i></i><i></i></div>
+    <button class="btn" id="introNext">Devam</button>
+    <p class="mute" style="font-size:12.5px;margin-top:10px" id="introDl">Bu sırada gerekli dosyalar arka planda iniyor ✨</p>
+  </div>
+</section>
+
+<!-- ANA EKRAN -->
+<section class="screen" id="home">
+  <div class="top">
+    <button class="avatar" id="avatar" onclick="goFace()">🙂</button>
+    <div class="sp"><h2 id="hello">Merhaba!</h2><div class="mute" style="font-size:14px" id="helloSub">Ne yapalım bugün?</div></div>
+    <button class="close" style="background:#ffffff12" onclick="openSheet('setSheet')">⚙️</button>
+  </div>
+
+  <div class="hero" id="heroFace" style="display:none" onclick="goFace()">
+    <h2>Önce yüzünü ekleyelim 📸</h2>
+    <p style="margin:8px 0 14px;opacity:.95">30 saniye sürer. Sana nasıl çekeceğini adım adım göstereceğim.</p>
+    <button class="btn" style="background:#fff;color:#140B2E;box-shadow:none">Yüzümü ekle</button>
+  </div>
+
+  <div class="grid">
+    <button class="tile" style="animation-delay:.05s" onclick="startJob('biggest')"><span class="ic">🖼️</span><b>Fotoğrafa yüzümü koy</b><small>Galeriden bir fotoğraf seç, içindeki kişi sen ol.</small></button>
+    <button class="tile" style="animation-delay:.1s" onclick="startJob('shuffle')"><span class="ic">🎰</span><b>Yüz ruleti</b><small>Grup fotoğrafında herkesin yüzü karışsın!</small></button>
+    <button class="tile" style="animation-delay:.15s" onclick="startJob('all')"><span class="ic">👯</span><b>Herkes ben olsun</b><small>Fotoğraftaki tüm yüzler senin yüzün olsun.</small></button>
+    <button class="tile soon" style="animation-delay:.2s" onclick="toast('Çok yakında geliyor: yaz, üret! 🚀')"><span class="tag">YAKINDA</span><span class="ic">✨</span><b>Yaz, üret</b><small>“Beni ayda astronot yap” de, gerisini biz yapalım.</small></button>
+  </div>
+
+  <div class="toggle" onclick="toggleHd()">
+    <span style="font-size:26px">💎</span>
+    <div class="sp"><b>HD kalite</b><div class="mute" style="font-size:13px" id="hdSub">Yüz daha net ve gerçekçi olur</div></div>
+    <div class="sw" id="hdSw"></div>
+  </div>
+
+  <div class="sec"><h2 class="sp">Eserlerin</h2><span class="mute" id="jobCount"></span></div>
+  <div class="jobs" id="jobs"></div>
+</section>
+
+<!-- YÜZ ÇEKİMİ: ipuçları -->
+<section class="screen" id="faceTips">
+  <div class="top" style="margin-top:6px"><button class="close" style="background:#ffffff12" onclick="go('home',true)">←</button><h2 class="sp">Yüzünü ekle</h2></div>
+  <p class="big mute">Sonuçların sana benzemesi için yüzünü 3 açıdan çekeceğiz. Ben söyleyeceğim, sen sadece dediğimi yap 😊</p>
+  <div class="tips">
+    <div class="tip" style="animation-delay:.05s"><span>💡</span><div><b>Aydınlık bir yerde ol</b><br><small class="mute">Işık yüzüne önden gelsin, arkadan değil.</small></div></div>
+    <div class="tip" style="animation-delay:.1s"><span>🕶️</span><div><b>Gözlüğü ve şapkayı çıkar</b><br><small class="mute">Saçın alnını ve gözlerini kapatmasın.</small></div></div>
+    <div class="tip" style="animation-delay:.15s"><span>😐</span><div><b>Doğal dur</b><br><small class="mute">Hafif gülümse ya da düz dur; surat yapma.</small></div></div>
+    <div class="tip" style="animation-delay:.2s"><span>🤳</span><div><b>Telefonu göz hizasında tut</b><br><small class="mute">Kol boyu uzaklık yeterli, sabit tut.</small></div></div>
+  </div>
+  <div class="sp"></div>
+  <button class="btn" onclick="startCam()">📷 Kamerayı aç</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="faceFromGallery()">🖼️ Galeriden yüz fotoğrafı seç</button>
+</section>
+
+<!-- YÜZ ÇEKİMİ: kamera -->
+<section class="screen" id="face">
+  <video id="cam" playsinline muted autoplay></video>
+  <div class="mask"><div class="oval" id="oval"></div><div class="hold" id="hold"></div></div>
+  <div class="fhead"><button class="close" onclick="stopCam();go('faceTips',true)">✕</button>
+    <div class="steps" id="steps"><i class="on">1</i><i>2</i><i>3</i></div><div style="width:44px"></div></div>
+  <div class="hint"><div class="h" id="hintH">Yüzünü çerçeveye getir</div><div class="sub" id="hintS">1/3 · Düz kameraya bak</div></div>
+  <div class="fbot"><button class="btn ghost" style="background:#0009" onclick="manualShot()">Elle çek</button></div>
+  <div class="flash" id="flash"></div>
+</section>
+
+<!-- Profil kaydediliyor -->
+<section class="screen" id="saving">
+  <div class="sp"></div>
+  <div class="center"><div class="emoji" id="savingEmoji">🧠</div><h2 id="savingT">Yüzünü tanıyorum…</h2><p class="mute big" id="savingS" style="margin-top:8px">Birkaç saniye</p><div class="spinner" id="savingSpin"></div></div>
+  <div class="sp"></div>
+  <button class="btn" id="savingBtn" style="display:none"></button>
+</section>
+
+<!-- SONUÇ -->
+<section class="screen" id="view">
+  <div class="ba" id="ba"><img id="vBefore"><img id="vAfter" class="after"><div class="line"></div><div class="knob">⇆</div></div>
+  <span class="lbl" style="left:14px">ÖNCE</span><span class="lbl" style="right:14px">SONRA</span>
+  <div class="fhead"><button class="close" onclick="go('home',true)">←</button><div class="sp"></div><button class="close" onclick="delJob()">🗑️</button></div>
+  <div class="vbot">
+    <div class="simb" id="simBox"><span style="font-size:22px">🎯</span><div class="sp"><div style="font-size:13px;font-weight:800" id="simT">Benzerlik</div><div class="meter"><i id="simBar"></i></div></div></div>
+    <div class="row"><button class="btn" onclick="Android.save(cur)">⬇️ Kaydet</button><button class="btn ghost" onclick="Android.share(cur)">📤 Paylaş</button></div>
+  </div>
+</section>
+
+<div class="shade" id="shade" onclick="closeSheets()"></div>
+
+<!-- İndirme ayrıntıları -->
+<div class="sheet" id="dlSheet"><div class="grab"></div>
+  <h2>Hazırlık</h2>
+  <p class="mute" style="margin:6px 0 4px">Yapay zekâ dosyaları bir kere iner, sonra internetsiz çalışır.</p>
+  <div id="dlRows"></div>
+  <p class="mute" id="dlErr" style="color:var(--bad);display:none"></p>
+  <button class="btn" id="dlBtn" style="margin-top:14px;display:none" onclick="startDl(true)">İndirmeyi başlat</button>
+</div>
+
+<!-- Mobil veri sorusu -->
+<div class="sheet" id="cellSheet"><div class="grab"></div>
+  <div class="center"><div class="emoji" style="font-size:64px">📶</div><h2>Mobil verideyiz</h2>
+  <p class="big mute" style="margin:10px 0 18px">Uygulamanın çalışması için yaklaşık <b id="cellSize">850 MB</b> dosya inecek. Kotan yetmeyebilir.</p></div>
+  <button class="btn" onclick="closeSheets();waitWifi()">Wi-Fi'ye bağlanınca indir</button>
+  <button class="btn ghost" style="margin-top:10px" onclick="localStorage.cellOk='1';closeSheets();startDl(true)">Mobil veriyle şimdi indir</button>
+</div>
+
+<!-- Ayarlar -->
+<div class="sheet" id="setSheet"><div class="grab"></div>
+  <h2>Ayarlar</h2>
+  <div class="toggle" onclick="goFace()"><span style="font-size:24px">📸</span><div class="sp"><b>Yüzümü yeniden çek</b><div class="mute" style="font-size:13px">Sonuçlar sana tam benzemiyorsa</div></div><span>›</span></div>
+  <div class="toggle" onclick="openSheet('dlSheet')"><span style="font-size:24px">📦</span><div class="sp"><b>Dosyalar</b><div class="mute" style="font-size:13px" id="setDl">—</div></div><span>›</span></div>
+  <div class="toggle" onclick="checkUpd()"><span style="font-size:24px">🔄</span><div class="sp"><b>Güncellemeleri kontrol et</b><div class="mute" style="font-size:13px" id="updT">Sürüm —</div></div><span>›</span></div>
+  <button class="btn" id="updBtn" style="display:none" onclick="doUpd()">Güncelle</button>
+</div>
+
+<div id="toast"></div>
+<canvas class="confetti" id="conf"></canvas>
+
+<script>
+const $=s=>document.querySelector(s);
+const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){}};
+window.Android=A;
+let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', stack=[];
+
+/* ---------- ekran geçişleri ---------- */
+function go(id,back){
+  document.querySelectorAll('.screen.on').forEach(e=>{e.classList.remove('on');e.classList.toggle('back',!back)});
+  const el=$('#'+id); el.classList.remove('back'); el.classList.add('on');
+  cur=id==='view'?cur:cur;
+  window.scrollTo(0,0);
+}
+function onScreen(id){return $('#'+id).classList.contains('on')}
+window.__back=()=>{
+  if(document.querySelector('.sheet.on')){closeSheets();return true}
+  if(onScreen('face')){stopCam();go('faceTips',true);return true}
+  if(onScreen('faceTips')||onScreen('view')||onScreen('saving')){go('home',true);return true}
+  return false;
+};
+function openSheet(id){closeSheets();$('#'+id).classList.add('on');$('#shade').classList.add('on');if(id==='dlSheet')renderDl()}
+function closeSheets(){document.querySelectorAll('.sheet.on').forEach(e=>e.classList.remove('on'));$('#shade').classList.remove('on')}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+
+/* ---------- tanıtım ---------- */
+let slide=0;
+$('#introNext').onclick=()=>{
+  const sl=document.querySelectorAll('.slide'), d=document.querySelectorAll('#dots i');
+  if(slide<sl.length-1){sl[slide].classList.remove('on');d[slide].classList.remove('on');slide++;sl[slide].classList.add('on');d[slide].classList.add('on');
+    if(slide===sl.length-1)$('#introNext').textContent='Başlayalım 🚀';
+    if(slide===2&&!S.notif)A.askNotif();
+    return}
+  localStorage.intro='1'; go('home'); render();
+};
+
+/* ---------- indirme ---------- */
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmt(b){return b>=1073741824?(b/1073741824).toFixed(1)+' GB':Math.round(b/1048576)+' MB'}
+function totals(){let h=0,t=0;(S.models||[]).forEach(m=>{t+=m.size;h+=m.ready?m.size:Math.min(m.have,m.size)});return{h,t,p:t?Math.floor(h*100/t):0}}
+function startDl(force){
+  const net=A.netType();
+  if(net==='none'){toast('İnternet yok, bağlanınca otomatik inecek');waitWifi(true);return}
+  if(net==='cell'&&!localStorage.cellOk&&!force){const t=totals();$('#cellSize').textContent=fmt(t.t-t.h);openSheet('cellSheet');return}
+  A.startModels(); S.running=true; renderDl();
+}
+let wifiTimer;
+function waitWifi(any){clearInterval(wifiTimer);wifiTimer=setInterval(()=>{const n=A.netType();if(n==='wifi'||(any&&n!=='none')){clearInterval(wifiTimer);startDl()}},5000);toast('Wi-Fi gelince kendiliğinden başlayacak 👍')}
+function autoDl(){
+  S=JSON.parse(A.status());
+  const allReady=(S.models||[]).every(m=>m.ready);
+  if(!allReady&&!S.running)startDl(false);
+  renderDl();
+}
+function renderDl(){
+  const t=totals(), all=(S.models||[]).every(m=>m.ready)&&(S.models||[]).length>0;
+  const pill=$('#pill');
+  pill.classList.toggle('on',!all&&localStorage.intro==='1');
+  $('#pillRing').style.setProperty('--p',t.p);$('#pillPct').textContent=t.p;
+  const dlm=(S.models||[]).find(m=>!m.ready);
+  $('#pillT').textContent=S.core?'HD paketi iniyor':'Hazırlanıyor';
+  $('#pillS').textContent=S.running?(dlm?dlm.title+' · '+fmt(t.h)+' / '+fmt(t.t):''):(S.error?'Durdu, dokun':'Sırada bekliyor');
+  $('#introDl').textContent=all?'Her şey hazır ✅':'Bu sırada gerekli dosyalar arka planda iniyor ✨ %'+t.p;
+  $('#setDl').textContent=all?'Hepsi hazır ('+fmt(t.t)+')':'%'+t.p+' indi';
+  const rows=(S.models||[]).map(m=>{const p=m.ready?100:Math.floor(Math.min(m.have,m.size)*100/(m.size||1));
+    return `<div class="mrow"><div class="row"><b class="sp">${m.ready?'✅':'⏳'} ${m.title}${m.hd?' <small class="mute">(HD)</small>':''}</b><small class="mute">${m.ready?fmt(m.size):p+'%'}</small></div><div class="bar"><i style="width:${p}%"></i></div></div>`}).join('');
+  $('#dlRows').innerHTML=rows;
+  $('#dlErr').style.display=S.error?'block':'none';$('#dlErr').textContent=S.error||'';
+  $('#dlBtn').style.display=(!all&&!S.running)?'flex':'none';
+}
+
+/* ---------- ana ekran ---------- */
+function render(){
+  S=JSON.parse(A.status());
+  $('#heroFace').style.display=S.profile?'none':'block';
+  $('#avatar').innerHTML=S.profile?`<img src="/pub/profile.jpg?${localStorage.pv||0}">`:'🙂';
+  $('#helloSub').textContent=S.profile?'Ne yapalım bugün?':'Başlamak için yüzünü ekle';
+  if(S.tier==='hafif'){hd=false;$('#hdSub').textContent='Telefonun için hızlı mod seçildi';$('#hdSw').parentElement.style.opacity=.5}
+  $('#hdSw').classList.toggle('on',hd);
+  renderJobs();renderDl();
+}
+function toggleHd(){if(S.tier==='hafif'){toast('Telefonunda hızlı mod daha akıcı çalışır');return}hd=!hd;localStorage.hd=hd?'1':'0';$('#hdSw').classList.toggle('on',hd);buzz(15)}
+function loadJobs(){try{jobs=JSON.parse(A.jobs())}catch(e){jobs=[]}}
+function renderJobs(){
+  loadJobs();
+  const el=$('#jobs'); $('#jobCount').textContent=jobs.length?jobs.length+' fotoğraf':'';
+  if(!jobs.length){el.innerHTML='<div class="empty">Henüz bir şey yok.<br>Yukarıdan bir eğlence seç 👆</div>';return}
+  el.innerHTML=jobs.slice().reverse().map(j=>{
+    const done=j.status==='hazir', err=j.status==='hata', img=done?j.result:j.input;
+    const icon={biggest:'🖼️',all:'👯',shuffle:'🎰'}[j.mode]||'🖼️';
+    let ov='';
+    if(done)ov=`<div class="st">${icon} Hazır</div>`;
+    else if(err)ov=`<div class="st">😕 ${esc(j.err||'Olmadı')}</div>`;
+    else ov=`<div class="st">${esc(j.text||'Sırada')} · %${j.pct||0}</div><div class="bar"><i style="width:${j.pct||0}%"></i></div>`;
+    return `<button class="job ${done||err?'':'work'}" id="j_${j.id}" onclick="openJob('${j.id}')">${done&&j.sim!=null?`<span class="badge">🎯 ${simPct(j.sim)}%</span>`:''}<img src="/pub/${img}" loading="lazy"><div class="ov">${ov}</div></button>`}).join('');
+}
+function simPct(s){return Math.max(1,Math.min(99,Math.round((s-0.15)/0.6*100)))}
+
+function startJob(mode){
+  S=JSON.parse(A.status());
+  if(mode!=='shuffle'&&!S.profile){toast('Önce yüzünü ekleyelim 📸');setTimeout(goFace,500);return}
+  if(!S.notif)A.askNotif();
+  A.pick(mode,hd&&S.tier!=='hafif');
+}
+function openJob(id){
+  const j=jobs.find(x=>x.id===id); if(!j)return;
+  if(j.status==='hata'){if(confirm((j.err||'Olmadı')+'\n\nTekrar denensin mi?')){A.retry(id,hd);setTimeout(renderJobs,300)}return}
+  if(j.status!=='hazir'){toast('Hazırlanıyor… Bitince bildirim gelecek 🔔');return}
+  cur=id;$('#vBefore').src='/pub/'+j.input;$('#vAfter').src='/pub/'+j.result;
+  $('#ba').style.setProperty('--x','50%');
+  const p=simPct(j.sim||0);$('#simBar').style.width='0';
+  $('#simT').textContent='Benzerlik: %'+p+(p>=70?' · Harika! 🔥':p>=45?' · İyi 👍':' · Yüzünü yeniden çekmeyi dene');
+  go('view');setTimeout(()=>$('#simBar').style.width=p+'%',300);
+  if(!localStorage['seen_'+id]){localStorage['seen_'+id]='1';confetti()}
+}
+function delJob(){if(!cur)return;if(!confirm('Bu fotoğraf silinsin mi?'))return;A.removeJob(cur);go('home',true);renderJobs()}
+(function(){const ba=$('#ba');const mv=e=>{const t=e.touches?e.touches[0]:e;const r=ba.getBoundingClientRect();const x=Math.max(0,Math.min(100,(t.clientX-r.left)/r.width*100));ba.style.setProperty('--x',x+'%')};
+  ba.addEventListener('touchstart',mv,{passive:true});ba.addEventListener('touchmove',mv,{passive:true});ba.addEventListener('mousemove',e=>{if(e.buttons)mv(e)})})();
+
+/* ---------- yüz çekimi ---------- */
+function goFace(){closeSheets();go('faceTips')}
+function faceFromGallery(){A.profileFromGallery()}
+let stream=null, loopT=null, step=0, shots=[], goodSince=0, firstSide=0;
+const STEPS=[{t:'Düz kameraya bak',ic:'1'},{t:'Başını hafifçe bir yana çevir',ic:'2'},{t:'Şimdi hafifçe diğer yana',ic:'3'}];
+async function startCam(){
+  S=JSON.parse(A.status());
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}},audio:false});
+  }catch(e){toast('Kameraya izin vermen gerekiyor');return}
+  const v=$('#cam');v.srcObject=stream;await v.play().catch(()=>{});
+  step=0;shots=[];goodSince=0;firstSide=0;setSteps();go('face');
+  clearTimeout(loopT);loopT=setTimeout(tick,600);
+}
+function stopCam(){clearTimeout(loopT);loopT=null;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+function setSteps(){document.querySelectorAll('#steps i').forEach((e,i)=>{e.className=i<step?'ok':i===step?'on':'';e.textContent=i<step?'✓':STEPS[i].ic});$('#hintS').textContent=(step+1)+'/3 · '+STEPS[step].t}
+function grab(w,q){const v=$('#cam');const s=w/v.videoWidth;const c=document.createElement('canvas');c.width=w;c.height=Math.round(v.videoHeight*s);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
+function hint(h,state){const el=$('#hintH');if(el.textContent!==h){el.textContent=h;el.style.animation='none';el.offsetHeight;el.style.animation=''}
+  $('#oval').className='oval '+(state||'');$('#hold').classList.toggle('on',state==='good')}
+function tick(){
+  if(!stream)return;
+  const v=$('#cam'); if(!v.videoWidth){loopT=setTimeout(tick,300);return}
+  let r;try{r=JSON.parse(A.analyze(grab(480,.8)))}catch(e){r={err:1}}
+  let msg=null;
+  if(r.wait){hint('Hazırlanıyor… birkaç saniye','bad');loopT=setTimeout(tick,1200);return}
+  if(r.err)msg='Bir saniye…';
+  else if(r.n===0)msg='Yüzünü çerçeveye getir';
+  else if(r.n>1)msg='Kadrajda sadece sen ol';
+  else if(r.size<0.26)msg='Biraz yaklaş 🔍';
+  else if(r.size>0.7)msg='Biraz uzaklaş';
+  else if(Math.abs(r.dx)>0.14||Math.abs(r.dy)>0.18)msg='Yüzünü ortala';
+  else if(r.light<65)msg='Işık az, aydınlık bir yere geç 💡';
+  else if(r.light>215)msg='Çok parlak, ışık önden gelsin';
+  else if(Math.abs(r.roll)>14)msg='Başını dik tut';
+  else if(r.sharp<18)msg='Telefonu sabit tut';
+  else{
+    const y=r.yaw;
+    if(step===0&&Math.abs(y)>0.13)msg='Düz kameraya bak';
+    if(step===1&&!(Math.abs(y)>0.2&&Math.abs(y)<0.6))msg=Math.abs(y)>=0.6?'Biraz fazla döndün, az geri':'Başını biraz daha çevir ↪';
+    if(step===2){if(!(Math.abs(y)>0.2&&Math.abs(y)<0.6)||Math.sign(y)===firstSide)msg=Math.sign(y)===firstSide&&Math.abs(y)>0.2?'Diğer yana çevir ↩':(Math.abs(y)>=0.6?'Biraz fazla döndün, az geri':'Diğer yana biraz daha çevir ↩')}
+  }
+  if(msg){goodSince=0;hint(msg,'bad');loopT=setTimeout(tick,280);return}
+  if(!goodSince){goodSince=Date.now();buzz(10)}
+  hint('Harika, kıpırdama…','good');
+  if(Date.now()-goodSince>700){snap(r);return}
+  loopT=setTimeout(tick,180);
+}
+function snap(r){
+  shots.push(grab(Math.min(1280,$('#cam').videoWidth),.92));
+  if(step===1)firstSide=Math.sign(r?r.yaw:1)||1;
+  $('#flash').classList.remove('on');$('#flash').offsetHeight;$('#flash').classList.add('on');buzz(40);
+  step++;goodSince=0;
+  if(step>=3){finishFace();return}
+  setSteps();hint(['','Süper! 👍','Son bir tane!'][step],'good');
+  loopT=setTimeout(tick,900);
+}
+function manualShot(){if(!stream)return;snap(null)}
+function finishFace(){
+  stopCam();
+  savingUi('🧠','Yüzünü tanıyorum…','Birkaç saniye',true);
+  go('saving');
+  setTimeout(()=>A.saveProfile(JSON.stringify(shots)),100);
+}
+function savingUi(e,t,s,spin,btn,act){$('#savingEmoji').textContent=e;$('#savingT').textContent=t;$('#savingS').textContent=s;$('#savingSpin').style.display=spin?'block':'none';
+  const b=$('#savingBtn');b.style.display=btn?'flex':'none';if(btn){b.textContent=btn;b.onclick=act}}
+
+/* ---------- güncelleme ---------- */
+function checkUpd(){$('#updT').textContent='Kontrol ediliyor…';A.checkUpdate()}
+let updUrl=null;
+function doUpd(){if(updUrl)A.installUpdate(updUrl)}
+window.__updState=(st,p)=>{const b=$('#updBtn');b.style.display='flex';b.textContent=st==='indiriliyor'?'İniyor %'+p:st==='kur'?'Kuruluyor…':st==='izin'?'İzni verip geri dön':st==='hata'?'Olmadı, tekrar dene':'Güncelle'};
+
+/* ---------- konfeti ---------- */
+function confetti(){
+  const c=$('#conf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  const cols=['#FDE047','#EC4899','#8B5CF6','#34D399','#60A5FA'];
+  const P=Array.from({length:120},()=>({x:c.width/2,y:c.height*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*16-4,r:Math.random()*6+4,c:cols[Math.random()*5|0],a:Math.random()*6}));
+  let f=0;(function d(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.a+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/2,p.r,p.r*.6);x.restore()});
+    if(++f<110)requestAnimationFrame(d);else x.clearRect(0,0,c.width,c.height)})();
+}
+
+/* ---------- yerel olaylar ---------- */
+window.__ev=(name,d)=>{
+  if(name==='dl'){S=Object.assign(S,d);renderDl();if(d.core&&!S._coreSeen){S._coreSeen=1}}
+  else if(name==='core'){S.core=true;toast('Hazır! Artık yüz değiştirebilirsin 🎉');renderDl()}
+  else if(name==='job'){renderJobs();if(d.status==='hazir'&&onScreen('home')){toast('Fotoğrafın hazır! 🎉');const el=$('#j_'+d.id);if(el)el.animate([{transform:'scale(.8)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:600})}
+    else if(d.status==='bekliyor'){toast(S.core?'Sıraya eklendi, istersen uygulamayı kapatabilirsin 👋':'Dosyalar inince otomatik başlayacak ⏳')}}
+  else if(name==='jobp'){const el=$('#j_'+d.id);if(el){const st=el.querySelector('.st'),b=el.querySelector('.bar i');if(st)st.textContent=(d.text||'')+' · %'+d.pct;if(b)b.style.width=d.pct+'%'}else renderJobs()}
+  else if(name==='profile'){
+    if(d.ok){localStorage.pv=Date.now();savingUi('🥳','Seni tanıdım!','Artık her fotoğrafa yüzünü koyabilirsin.',false,'Hadi başlayalım →',()=>{go('home');render()});confetti()}
+    else savingUi('🤔','Bir daha deneyelim',d.msg,false,'Tekrar çek',()=>{go('faceTips',true)})}
+  else if(name==='picking'){if(onScreen('faceTips')){savingUi('🧠','Yüzünü tanıyorum…','Birkaç saniye',true);go('saving')}}
+  else if(name==='toast'){toast(d)}
+  else if(name==='notif'){S.notif=d}
+  else if(name==='open'){loadJobs();renderJobs();openJob(d)}
+  else if(name==='upd'){
+    if(!d.ok){$('#updT').textContent='Kontrol edilemedi';return}
+    $('#updT').textContent='Yüklü: '+d.currentName+(d.latest>d.current?' · Yeni: '+d.latestName:' · En güncel ✅');
+    updUrl=d.url;$('#updBtn').style.display=d.latest>d.current?'flex':'none';$('#updBtn').textContent='Güncelle → '+d.latestName}
+};
+window.addEventListener('appresume',()=>{S=JSON.parse(A.status());renderJobs();renderDl();if(!S.running&&!(S.models||[]).every(m=>m.ready)&&A.netType()==='wifi')startDl(false)});
+
+/* ---------- başlangıç ---------- */
+$('#updT').textContent='Sürüm '+A.appVersion();
+autoDl();                       // açılır açılmaz arka planda indirmeye başla
+if(localStorage.intro==='1'){go('home');render()}else go('intro');
+setInterval(()=>{if(S.running){S=Object.assign(S,JSON.parse(A.status()));renderDl()}},1500);
+setInterval(()=>{if(onScreen('home')&&jobs.some(j=>j.status==='bekliyor'||j.status==='isleniyor'))renderJobs()},4000);
+</script>
+</body>
+</html>
