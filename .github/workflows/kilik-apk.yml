@@ -35,7 +35,7 @@ jobs:
           print('$u', 'IN', [(i.name,d(i)) for i in m.graph.input if i.name not in inits], 'OUT', [(o.name,d(o)) for o in m.graph.output])"
           done
 
-      - name: "Yaz, üret" sunucusu testi
+      - name: Yaz-üret sunucusu testi
         run: |
           code=$(curl -s -m 150 -o r.json -w '%{http_code}' -X POST https://kilik-uret.oneopen773.workers.dev/uret \
             -H 'x-kilik: iqhuxk1TyExrX_6nPbFiV3XXFzZHr5Ec' -H 'content-type: application/json' \
