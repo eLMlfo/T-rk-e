@@ -73,10 +73,24 @@ public class WorkService extends Service {
         Bitmap in = null;
         try {
             patch(id, "isleniyor", 2, "Başlıyor");
+            String mode0 = job.optString("mode", "biggest");
+            if ("gen".equals(mode0) && job.optString("input", "").isEmpty()) {
+                patch(id, "isleniyor", 4, "Sahne üretiliyor ✨");
+                NotificationManager nm0 = getSystemService(NotificationManager.class);
+                nm0.notify(NID, note(4, title + " · Sahne üretiliyor", null));
+                String name = Generator.generate(this, id, job.optString("prompt"), job.optString("look"));
+                JSONObject p0 = new JSONObject();
+                p0.put("input", name);
+                Store.update(this, id, p0);
+                job.put("input", name);
+                JSONObject jj = Store.find(this, id);
+                if (jj != null) Events.emit("job", jj.toString());
+            }
             in = Store.load(this, job.optString("input"));
             if (in == null) throw new FaceEngine.UserError("Fotoğraf bulunamadı.");
             float[] src = Store.profile(this);
             String mode = job.optString("mode", "biggest");
+            if ("gen".equals(mode)) mode = "biggest";
             if (src == null && !"shuffle".equals(mode)) throw new FaceEngine.UserError("Önce yüzünü ekle.");
             boolean hd = job.optBoolean("hd", true);
             FaceEngine.Result r = FaceEngine.get(this).process(in, src, mode, hd, job.optInt("power", 2), (pct, text) -> {
@@ -139,6 +153,7 @@ public class WorkService extends Service {
     static String titleOf(String mode) {
         if ("shuffle".equals(mode)) return "Yüz ruleti";
         if ("all".equals(mode)) return "Herkes sen";
+        if ("gen".equals(mode)) return "Üretimin";
         return "Fotoğrafın";
     }
 

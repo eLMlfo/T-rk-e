@@ -35,6 +35,23 @@ jobs:
           print('$u', 'IN', [(i.name,d(i)) for i in m.graph.input if i.name not in inits], 'OUT', [(o.name,d(o)) for o in m.graph.output])"
           done
 
+      - name: "Yaz, üret" sunucusu testi
+        run: |
+          code=$(curl -s -m 150 -o r.json -w '%{http_code}' -X POST https://kilik-uret.oneopen773.workers.dev/uret \
+            -H 'x-kilik: iqhuxk1TyExrX_6nPbFiV3XXFzZHr5Ec' -H 'content-type: application/json' \
+            -d '{"prompt":"beni ayın üstünde astronot yap","look":"around 28 years old man, black short hair, clean shaven, no beard","device":"ci-test"}')
+          echo "HTTP $code"
+          python3 -c "
+          import json,base64;r=json.load(open('r.json'))
+          print({k:(v if k!='image' else str(len(v))+' chars') for k,v in r.items()})
+          if r.get('ok'): open('gen.jpg','wb').write(base64.b64decode(r['image']))"
+          ls -la gen.jpg || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uret-test
+          path: gen.jpg
+          if-no-files-found: ignore
+
   apk:
     runs-on: ubuntu-latest
     steps:

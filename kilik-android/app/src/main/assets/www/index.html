@@ -88,6 +88,16 @@ h2{font-size:21px;font-weight:800}
 .note{display:flex;gap:12px;align-items:flex-start;background:#FDE04718;border:1px solid #FDE04755;border-radius:18px;padding:12px 14px;margin:4px 0 0;animation:pop .4s}
 .note small{color:#F1EAC0;line-height:1.4}
 .note button{font-size:16px;opacity:.7;padding:2px 4px}
+textarea{width:100%;min-height:96px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:17px;padding:14px;resize:none;outline:none}
+textarea:focus{border-color:var(--pink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{background:#ffffff12;border:1px solid var(--line);border-radius:20px;padding:8px 12px;font-size:14px;animation:pop .4s both}
+.chips button:active{transform:scale(.94)}
+.lk{display:flex;flex-direction:column;gap:6px}
+.lk>span{font-size:13px;color:var(--mute);font-weight:700}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{padding:8px 12px;border-radius:12px;background:#0006;font-size:14px;font-weight:700;color:var(--mute);transition:.2s}
+.opts button.on{background:var(--grad);color:#fff}
 .sec{display:flex;align-items:center;margin:20px 0 10px}
 .jobs{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:30px}
 .job{border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);position:relative;aspect-ratio:3/4;animation:pop .4s both}
@@ -214,7 +224,7 @@ h2{font-size:21px;font-weight:800}
     <button class="tile" style="animation-delay:.05s" onclick="startJob('biggest')"><span class="ic">🖼️</span><b>Fotoğrafa yüzümü koy</b><small>Galeriden bir fotoğraf seç, içindeki kişi sen ol.</small></button>
     <button class="tile" style="animation-delay:.1s" onclick="startJob('shuffle')"><span class="ic">🎰</span><b>Yüz ruleti</b><small>Grup fotoğrafında herkesin yüzü karışsın!</small></button>
     <button class="tile" style="animation-delay:.15s" onclick="startJob('all')"><span class="ic">👯</span><b>Herkes ben olsun</b><small>Fotoğraftaki tüm yüzler senin yüzün olsun.</small></button>
-    <button class="tile soon" style="animation-delay:.2s" onclick="toast('Çok yakında geliyor: yaz, üret! 🚀')"><span class="tag">YAKINDA</span><span class="ic">✨</span><b>Yaz, üret</b><small>“Beni ayda astronot yap” de, gerisini biz yapalım.</small></button>
+    <button class="tile" style="animation-delay:.2s" onclick="goGen()"><span class="tag">YENİ</span><span class="ic">✨</span><b>Yaz, üret</b><small>“Beni ayda astronot yap” de, gerisini biz yapalım.</small></button>
   </div>
 
   <div class="toggle" onclick="toggleHd()">
@@ -232,6 +242,25 @@ h2{font-size:21px;font-weight:800}
 
   <div class="sec"><h2 class="sp">Eserlerin</h2><span class="mute" id="jobCount"></span></div>
   <div class="jobs" id="jobs"></div>
+</section>
+
+
+<!-- YAZ, ÜRET -->
+<section class="screen" id="gen">
+  <div class="top" style="margin-top:6px"><button class="close" style="background:#ffffff12" onclick="go('home',true)">←</button><h2 class="sp">Yaz, üret ✨</h2><span class="mute" id="genLeft"></span></div>
+  <p class="mute" style="margin-bottom:12px">Hayalindeki sahneyi yaz. Sahne senin saçın ve sakalınla üretilir, sonra yüzün yerleştirilir.</p>
+  <textarea id="genTxt" maxlength="300" placeholder="Örn: Beni ayın üstünde astronot olarak yap"></textarea>
+  <div class="chips" id="genChips"></div>
+  <div class="toggle" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:14px">
+    <div class="row"><span style="font-size:24px">🪞</span><div class="sp"><b>Görünüşün</b><div class="mute" style="font-size:13px">Bir kere ayarla, her üretimde kullanılır</div></div></div>
+    <div class="lk" data-k="g"><span>Cinsiyet</span><div class="opts"><button data-v="man">Erkek</button><button data-v="woman">Kadın</button></div></div>
+    <div class="lk" data-k="a"><span>Yaş</span><div class="opts"><button data-v="around 20 years old">18–24</button><button data-v="around 28 years old">25–32</button><button data-v="around 38 years old">33–44</button><button data-v="around 50 years old">45+</button></div></div>
+    <div class="lk" data-k="h"><span>Saç</span><div class="opts"><button data-v="very short buzz cut hair">Çok kısa</button><button data-v="short hair">Kısa</button><button data-v="medium length hair">Orta</button><button data-v="long hair">Uzun</button><button data-v="bald head">Kel</button></div></div>
+    <div class="lk" data-k="c"><span>Saç rengi</span><div class="opts"><button data-v="black">Siyah</button><button data-v="dark brown">Kahve</button><button data-v="light brown">Açık kahve</button><button data-v="blonde">Sarı</button><button data-v="gray">Kır</button></div></div>
+    <div class="lk" data-k="b"><span>Sakal</span><div class="opts"><button data-v="clean shaven, no beard">Yok</button><button data-v="light stubble">Kirli sakal</button><button data-v="full beard">Sakal</button><button data-v="mustache only">Bıyık</button></div></div>
+  </div>
+  <button class="btn" style="margin-top:14px" onclick="doGen()">✨ Üret</button>
+  <p class="mute center" style="font-size:12.5px;margin-top:10px;padding-bottom:20px">Sadece yazdığın cümle sunucuya gider; yüzün telefondan çıkmaz.</p>
 </section>
 
 <!-- YÜZ ÇEKİMİ: ipuçları -->
@@ -320,7 +349,7 @@ h2{font-size:21px;font-weight:800}
 
 <script>
 const $=s=>document.querySelector(s);
-const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){},batteryOk:()=>true,askBattery(){}};
+const A=window.Android||{status:()=>'{"models":[],"core":false,"tier":"hd","profile":false,"notif":true,"net":"wifi"}',jobs:()=>'[]',netType:()=>'wifi',startModels(){},appVersion:()=>'test',analyze:()=>'{"n":0}',askNotif(){},pick(){},saveProfile(){},profileFromGallery(){},checkUpdate(){},installUpdate(){},removeJob(){},retry(){},save(){},share(){},batteryOk:()=>true,askBattery(){},generate(){}};
 window.Android=A;
 let S=JSON.parse(A.status()), jobs=[], cur=null, hd=localStorage.hd!=='0', power=+(localStorage.power||2);
 
@@ -335,6 +364,7 @@ function onScreen(id){return $('#'+id).classList.contains('on')}
 window.__back=()=>{
   if(document.querySelector('.sheet.on')){closeSheets();return true}
   if(onScreen('face')){stopCam();go('faceTips',true);return true}
+  if(onScreen('gen')){go('home',true);return true}
   if(onScreen('faceTips')||onScreen('view')||onScreen('saving')){go('home',true);return true}
   return false;
 };
@@ -410,12 +440,12 @@ function renderJobs(){
   if(!jobs.length){el.innerHTML='<div class="empty">Henüz bir şey yok.<br>Yukarıdan bir eğlence seç 👆</div>';return}
   el.innerHTML=jobs.slice().reverse().map(j=>{
     const done=j.status==='hazir', err=j.status==='hata', img=done?j.result:j.input;
-    const icon={biggest:'🖼️',all:'👯',shuffle:'🎰'}[j.mode]||'🖼️';
+    const icon={biggest:'🖼️',all:'👯',shuffle:'🎰',gen:'✨'}[j.mode]||'🖼️';
     let ov='';
     if(done)ov=`<div class="st">${icon} Hazır</div>`;
     else if(err)ov=`<div class="st">😕 ${esc(j.err||'Olmadı')}</div>`;
     else ov=`<div class="st">${esc(j.text||'Sırada')} · %${j.pct||0}</div><div class="bar"><i style="width:${j.pct||0}%"></i></div>`;
-    return `<button class="job ${done||err?'':'work'}" id="j_${j.id}" onclick="openJob('${j.id}')">${done&&j.sim!=null?`<span class="badge">🎯 ${simPct(j.sim)}%</span>`:''}<img src="/pub/${img}" loading="lazy"><div class="ov">${ov}</div></button>`}).join('');
+    return `<button class="job ${done||err?'':'work'}" id="j_${j.id}" onclick="openJob('${j.id}')">${done&&j.sim!=null?`<span class="badge">🎯 ${simPct(j.sim)}%</span>`:''}${img?`<img src="/pub/${img}" loading="lazy">`:`<div style="position:absolute;inset:0;background:var(--grad);display:grid;place-items:center;font-size:54px;opacity:.85"><span class="emoji" style="font-size:54px">✨</span></div>`}<div class="ov">${ov}</div></button>`}).join('');
 }
 function simPct(s){return Math.max(1,Math.min(97,Math.round((s-0.4)/0.55*100)))}
 
@@ -440,6 +470,29 @@ function openJob(id){
 function delJob(){if(!cur)return;if(!confirm('Bu fotoğraf silinsin mi?'))return;A.removeJob(cur);go('home',true);renderJobs()}
 (function(){const ba=$('#ba');const mv=e=>{const t=e.touches?e.touches[0]:e;const r=ba.getBoundingClientRect();const x=Math.max(0,Math.min(100,(t.clientX-r.left)/r.width*100));ba.style.setProperty('--x',x+'%')};
   ba.addEventListener('touchstart',mv,{passive:true});ba.addEventListener('touchmove',mv,{passive:true});ba.addEventListener('mousemove',e=>{if(e.buttons)mv(e)})})();
+
+
+/* ---------- yaz, üret ---------- */
+const IDEAS=['🚀 Ayda astronot','⚽ Stadyumda futbolcu','🤠 Vahşi batıda kovboy','👑 Osmanlı paşası','🏎️ Yarış arabasının yanında','🗼 Paris\'te Eyfel önünde','🦸 Süper kahraman','🏔️ Everest zirvesinde','🎩 1920\'ler mafya babası','🧙 Fantastik büyücü'];
+let look=JSON.parse(localStorage.look||'{"g":"man","a":"around 28 years old","h":"short hair","c":"black","b":"clean shaven, no beard"}');
+function lookEn(){return `${look.a} ${look.g==='woman'?'woman':'man'}, ${look.c} ${look.h}${look.g==='woman'?'':', '+look.b}`}
+function goGen(){
+  S=JSON.parse(A.status());
+  if(!S.profile){toast('Önce yüzünü ekleyelim 📸');setTimeout(goFace,500);return}
+  $('#genChips').innerHTML=IDEAS.map((t,i)=>`<button style="animation-delay:${i*.03}s" onclick="pickIdea(this)">${t}</button>`).join('');
+  document.querySelectorAll('.lk').forEach(r=>{const k=r.dataset.k;r.style.display=(k==='b'&&look.g==='woman')?'none':'flex';
+    r.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',look[k]===b.dataset.v);b.onclick=()=>{look[k]=b.dataset.v;localStorage.look=JSON.stringify(look);buzz(10);goGen()}})});
+  if(!onScreen('gen'))go('gen');
+}
+function pickIdea(b){const t=b.textContent.replace(/^\S+\s/,'');$('#genTxt').value='Beni '+t.toLowerCase()+' olarak yap';buzz(10)}
+function doGen(){
+  const t=$('#genTxt').value.trim();
+  if(t.length<3){toast('Ne üretelim? Bir şey yaz ✍️');return}
+  if(A.netType()==='none'){toast('Sahne üretmek için internet lazım');return}
+  if(!S.notif)A.askNotif();
+  A.generate(t,lookEn(),hd&&S.tier!=='hafif',power);
+  $('#genTxt').value='';go('home',true);
+}
 
 /* ---------- yüz çekimi ---------- */
 function goFace(){closeSheets();go('faceTips')}
@@ -534,6 +587,7 @@ window.__ev=(name,d)=>{
     else savingUi('🤔','Bir daha deneyelim',d.msg,false,'Tekrar çek',()=>{go('faceTips',true)})}
   else if(name==='picking'){if(onScreen('faceTips')){savingUi('🧠','Yüzünü tanıyorum…','Birkaç saniye',true);go('saving')}}
   else if(name==='toast'){toast(d)}
+  else if(name==='left'){localStorage.left=d;$('#genLeft').textContent='Bugün '+d+' hak'}
   else if(name==='notif'){S.notif=d}
   else if(name==='open'){loadJobs();renderJobs();openJob(d)}
   else if(name==='upd'){

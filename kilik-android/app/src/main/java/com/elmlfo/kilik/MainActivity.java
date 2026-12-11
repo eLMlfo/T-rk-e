@@ -278,6 +278,31 @@ public class MainActivity extends Activity implements Events.Sink {
             });
         }
 
+        /** "Yaz, üret": yazılan istekten sahne üretip yüzü yerleştiren iş ekler. */
+        @JavascriptInterface
+        public void generate(String prompt, String look, boolean hd, int power) {
+            try {
+                JSONObject j = new JSONObject();
+                j.put("id", Long.toString(System.currentTimeMillis(), 36));
+                j.put("mode", "gen");
+                j.put("prompt", prompt);
+                j.put("look", look);
+                j.put("hd", hd);
+                j.put("power", power);
+                j.put("input", "");
+                j.put("status", "bekliyor");
+                j.put("pct", 0);
+                j.put("text", "Sırada");
+                j.put("t", System.currentTimeMillis());
+                Store.add(MainActivity.this, j);
+                emit("job", j.toString());
+                runOnUiThread(() -> {
+                    if (Models.coreReady(MainActivity.this)) WorkService.kick(MainActivity.this);
+                    else ModelService.start(MainActivity.this);
+                });
+            } catch (Exception ignored) {}
+        }
+
         @JavascriptInterface
         public String jobs() { return Store.jobs(MainActivity.this).toString(); }
 
