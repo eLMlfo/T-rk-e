@@ -252,6 +252,7 @@ public class JarvisService extends Service implements TextToSpeech.OnInitListene
             return;
         }
         if (low.length() < 40 && low.contains("mesaj") && (low.contains("oku") || low.contains("ne var") || low.contains("kim"))) {
+            if (!BuildConfig.MESAJ) { say("Bu sürüm mesajları okuyamıyor. Mesaj okuyan sürüm Jarvis Tam.", false); return; }
             readMessages(null);
             return;
         }

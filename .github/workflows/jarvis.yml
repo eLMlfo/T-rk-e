@@ -26,27 +26,32 @@ jobs:
         working-directory: jarvis-android
         run: |
           for i in 1 2 3; do
-            gradle assembleRelease -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }} --no-daemon && break
+            gradle assembleTemelRelease assembleTamRelease -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }} --no-daemon && break
             echo "Maven yoğun, $((i*30)) sn sonra tekrar"; sleep $((i*30))
           done
-          mkdir -p ../dist && cp app/build/outputs/apk/release/*.apk ../dist/Jarvis.apk
+          mkdir -p ../dist && cp app/build/outputs/apk/temel/release/*.apk ../dist/Jarvis.apk && cp app/build/outputs/apk/tam/release/*.apk ../dist/Jarvis-Tam.apk
       - name: APK'yı doğrula
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs dist/Jarvis.apk
-          "$BT/aapt2" dump badging dist/Jarvis.apk | grep -E "package|uses-permission|application-label:" | head -30
+          for f in dist/Jarvis.apk dist/Jarvis-Tam.apk; do
+            echo "== $f"; "$BT/apksigner" verify --print-certs "$f"
+            "$BT/aapt2" dump badging "$f" | grep -E "package|uses-permission|application-label:" | head -30
+            "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$f" | grep -c NotifListener || true
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Jarvis-apk
-          path: dist/Jarvis.apk
+          path: dist/*.apk
       - name: Sürüm olarak yayınla (telefondan indirmek için)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete jarvis-apk -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create jarvis-apk dist/Jarvis.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create jarvis-apk dist/Jarvis.apk dist/Jarvis-Tam.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Jarvis — Kaskta Sesli Asistan (Android)" \
-            --notes "Jarvis 1: kask interkomunun müzik tuşuyla dinler, ücretsiz Gemini ile cevap verir, WhatsApp/SMS mesajlarını sesli okur ve sesle cevap yazar. Kişi adları ve numaralar Gemini'ye gitmeden gizlenir.
+            --notes "Jarvis.apk (temel): kask interkomunun müzik tuşuyla dinler, ücretsiz Gemini ile konuşur, not alır. Mesaj okumaz, Play Protect engellemez.
+          Jarvis-Tam.apk: üstüne WhatsApp/SMS mesajlarını sesli okur ve sesle cevap yazar. Bildirim erişimi istediği için Play Protect kurulumda engelleyebilir. Temelin üstüne kurulur, ayarlar kalır.
+          Kişi adları ve numaralar Gemini'ye gitmeden gizlenir.
           versionCode: ${{ github.run_number }}
           versionName: 1.${{ github.run_number }}"
 

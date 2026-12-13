@@ -46,7 +46,8 @@ final class Brain {
             StringBuilder ctx = new StringBuilder();
             ctx.append("Şu an: ").append(new SimpleDateFormat("d MMMM yyyy EEEE HH:mm", new Locale("tr", "TR")).format(new Date())).append('\n');
             List<Inbox.Msg> recent = Inbox.recent(8);
-            if (recent.isEmpty()) ctx.append("Son mesaj yok.\n");
+            if (!BuildConfig.MESAJ) ctx.append("Bu Jarvis sürümü mesajları okuyamaz ve gönderemez; mesaj isterse bunu söyle, reply ve read eylemi kullanma.\n");
+            else if (recent.isEmpty()) ctx.append("Son mesaj yok.\n");
             else {
                 ctx.append("Son mesajlar:\n");
                 SimpleDateFormat hf = new SimpleDateFormat("HH:mm", Locale.ROOT);

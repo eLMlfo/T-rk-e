@@ -18,6 +18,14 @@ android {
             keyPassword 'jarvis-2026'
         }
     }
+    buildFeatures { buildConfig true }
+    flavorDimensions 'surum'
+    productFlavors {
+        // Temel: ses, sohbet, not. Mesaj okuma yok, Play Protect engellemez.
+        temel { dimension 'surum'; buildConfigField 'boolean', 'MESAJ', 'false' }
+        // Tam: WhatsApp/SMS bildirimlerini okur ve cevaplar. Bildirim erişimi istediği için Play Protect kurulumda engelleyebilir.
+        tam { dimension 'surum'; buildConfigField 'boolean', 'MESAJ', 'true' }
+    }
     buildTypes {
         release {
             minifyEnabled false

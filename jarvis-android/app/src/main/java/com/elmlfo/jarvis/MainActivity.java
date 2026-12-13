@@ -65,12 +65,17 @@ public class MainActivity extends Activity {
 
         header(l, "İzinler");
         perms = text(l, "", 14, FG);
-        Button notif = button(l, "Mesajları okuma izni ver", false);
-        notif.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        if (BuildConfig.MESAJ) {
+            Button notif = button(l, "Mesajları okuma izni ver", false);
+            notif.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        } else {
+            text(l, "Bu temel sürüm mesaj okumaz. Mesaj okuyan sürüm Jarvis-Tam.apk.", 13, DIM);
+        }
         Button battery = button(l, "Pil kısıtlamasını kaldır", false);
         battery.setOnClickListener(v -> {
-            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()));
-            try { startActivity(i); } catch (Exception e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            android.widget.Toast.makeText(this, "Listede Jarvis'i bul, \"Kısıtlama yok\" ya da \"Optimize etme\" seç", android.widget.Toast.LENGTH_LONG).show();
+            try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+            catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         });
 
         header(l, "Beyin (ücretsiz Gemini)");
@@ -81,6 +86,7 @@ public class MainActivity extends Activity {
         beyinUrl = field(l, "Jarvis Beyin adresi (https://...)", false);
         beyinPass = field(l, "Jarvis Beyin şifresi", true);
         readIncoming = check(l, "Gelen mesajları sesli oku");
+        if (!BuildConfig.MESAJ) readIncoming.setVisibility(android.view.View.GONE);
         confirm = check(l, "Mesaj göndermeden önce bana sor");
         Button save = button(l, "Kaydet", true);
         save.setOnClickListener(v -> { saveSettings(); status.setText("Kaydedildi"); });
@@ -110,9 +116,10 @@ public class MainActivity extends Activity {
         boolean mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         boolean notif = enabled != null && enabled.contains(new ComponentName(this, NotifListener.class).flattenToString());
+        String notifPart = BuildConfig.MESAJ ? (notif ? "✓" : "✗") + " Mesajları okuma   " : "";
         PowerManager pm = getSystemService(PowerManager.class);
         boolean bat = pm.isIgnoringBatteryOptimizations(getPackageName());
-        return (mic ? "✓" : "✗") + " Mikrofon   " + (notif ? "✓" : "✗") + " Mesajları okuma   " + (bat ? "✓" : "✗") + " Pil";
+        return (mic ? "✓" : "✗") + " Mikrofon   " + notifPart + (bat ? "✓" : "✗") + " Pil";
     }
 
     private void togglePower() {
