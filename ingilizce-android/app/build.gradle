@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.elmlfo.ingilizce'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.elmlfo.ingilizce'
+        minSdk 26
+        targetSdk 35
+        versionCode Integer.parseInt((project.findProperty('vc') ?: '1').toString())
+        versionName((project.findProperty('vn') ?: '1.0').toString())
+    }
+    signingConfigs {
+        rel {
+            // Hep aynı anahtar: yeni sürüm eskisinin üstüne kurulur, notlar ve ilerleme silinmez
+            storeFile file('../ingilizce.keystore')
+            storePassword 'ingilizce-2026'
+            keyAlias 'ingilizce'
+            keyPassword 'ingilizce-2026'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.rel
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}
