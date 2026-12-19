@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private String pendingShift;
     private Uri pendingShare;
     private boolean pageReady;
+    private android.widget.FrameLayout rootBox;
     private String pendingTab;
 
     @Override
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFFF3F5FB);
         // Üstte saat çubuğunun arkası turuncu (başlıkla bütün), altta beyaz; içerik çubukların altına girmez.
         final android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        rootBox = box;
         box.setBackgroundColor(0xFFFFFFFF);
         final android.view.View topBar = new android.view.View(this);
         topBar.setBackgroundColor(0xFFFF6A35);
@@ -475,6 +477,19 @@ public class MainActivity extends Activity {
                     }
                 }
                 ShiftService.refreshBubble();
+            });
+        }
+
+        /** Karanlık tema: alt çubuk rengi ve ikonları */
+        @JavascriptInterface
+        public void setDark(final boolean dark) {
+            ui.post(() -> {
+                if (rootBox != null) rootBox.setBackgroundColor(dark ? 0xFF19202B : 0xFFFFFFFF);
+                web.setBackgroundColor(dark ? 0xFF0E131B : 0xFFF3F5FB);
+                getWindow().setNavigationBarColor(dark ? 0xFF19202B : 0xFFFFFFFF);
+                if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null)
+                    getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                            android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
             });
         }
 

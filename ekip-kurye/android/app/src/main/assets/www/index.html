@@ -21,7 +21,7 @@ button.ghost{background:transparent;border:1.5px solid var(--line)}
 button.sm{padding:8px 11px;font-size:13px;border-radius:12px}
 button[disabled]{opacity:.45}
 input,select,textarea{width:100%;background:var(--soft);border:1.5px solid var(--line);border-radius:14px;padding:12px 13px;outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--acc);background:#fff}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);background:var(--card)}
 textarea{resize:vertical;min-height:64px}
 label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .hide{display:none!important}
@@ -92,7 +92,7 @@ h3{font-size:12.5px;margin:18px 2px 8px;color:var(--mut);text-transform:uppercas
 .ocr span{background:var(--card2);border-radius:8px;padding:4px 8px;font-size:12.5px}
 .ocr span:active{background:var(--acc);color:#fff}
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#18202F;color:#fff;padding:12px 18px;border-radius:16px;z-index:3000;max-width:90%;text-align:center;font-weight:700;transition:opacity .3s;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.hero{background:var(--card);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,#fff),#fff 70%);border-radius:22px;padding:14px;margin-bottom:10px;border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent);box-shadow:var(--sh)}
+.hero{background:var(--card);background:linear-gradient(135deg,color-mix(in srgb,var(--c) 16%,var(--card)),var(--card) 70%);border-radius:22px;padding:14px;margin-bottom:10px;border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent);box-shadow:var(--sh)}
 .ht{font-size:20px;font-weight:800}
 .cnt{font-size:16px;color:var(--mut)}.cnt b{font-size:34px;color:var(--tx)}
 .pds{display:flex;gap:8px;margin:12px 0}.pds.sm{gap:4px;margin:0}
@@ -110,7 +110,7 @@ h3{font-size:12.5px;margin:18px 2px 8px;color:var(--mut);text-transform:uppercas
 .pmem{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
 .pm{flex:1;min-width:76px;background:var(--soft);border-radius:16px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;border:2px solid transparent}
 .pm b{font-size:13px}.pm small{font-size:11px;color:var(--mut)}
-.pm.nx{border-color:var(--c);background:#fff}.pm .nxl{font-style:normal;margin-top:2px;background:var(--c);color:#fff;font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;letter-spacing:.05em}
+.pm.nx{border-color:var(--c);background:var(--card)}.pm .nxl{font-style:normal;margin-top:2px;background:var(--c);color:#fff;font-size:9px;font-weight:800;padding:1px 6px;border-radius:8px;letter-spacing:.05em}
 .chk{display:flex!important;align-items:center;gap:10px;text-transform:none!important;font-size:15px!important;color:var(--tx)!important;background:var(--card);padding:9px 11px;border-radius:14px;margin:6px 0!important;box-shadow:var(--sh)}
 .chk input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
 #pg-sohbet{height:100%;display:flex;flex-direction:column}
@@ -130,7 +130,7 @@ h3{font-size:12.5px;margin:18px 2px 8px;color:var(--mut);text-transform:uppercas
 .bt{font-size:10.5px;color:var(--mut);text-align:right;margin-top:2px}
 .code2{font-size:32px;font-weight:900;letter-spacing:.18em;font-family:monospace;margin:4px 0 6px}
 .codebar{margin:0 10px 6px;background:var(--warnbg);border:2px solid var(--warn);border-radius:18px;padding:11px;animation:pop .25s}
-.codebar input{font-size:22px;letter-spacing:.15em;font-weight:800;background:#fff}.codebar input::placeholder{letter-spacing:normal;font-weight:500;font-size:15px}
+.codebar input{font-size:22px;letter-spacing:.15em;font-weight:800;background:var(--card)}.codebar input::placeholder{letter-spacing:normal;font-weight:500;font-size:15px}
 .comp{display:flex;gap:6px;padding:8px 10px;background:var(--card);flex:none;box-shadow:0 -2px 10px rgba(0,0,0,.04)}
 .comp input{flex:1}.comp button{padding:0 16px;font-size:18px}
 .kbtn{background:var(--warnbg)!important;color:#D97706}
@@ -157,8 +157,21 @@ h3{font-size:12.5px;margin:18px 2px 8px;color:var(--mut);text-transform:uppercas
 .set{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:13px;margin-bottom:8px;box-shadow:var(--sh)}
 .set .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
 
+/* ===== Karanlık tema ===== */
+html.dark{--bg:#0E131B;--card:#19202B;--card2:#232C3A;--line:#2D3747;--tx:#EEF2F7;--mut:#93A0B5;--warnbg:#3A2C0E;--bluebg:#142A50;--okbg:#0F3524;--redbg:#3E1513;--mebg:#3A1E14;--track:#2A3342;--soft:#1F2733;--sh:0 2px 10px rgba(0,0,0,.35)}
+html.dark header{background:linear-gradient(120deg,#C2410C,#EA580C 55%,#F59E0B)}
+html.dark #shiftBtn{background:var(--card);color:var(--mut)}html.dark #shiftBtn.on{color:#4ADE80}
+html.dark #sosBtn{background:var(--card)}
+html.dark .sheet::before{background:#3a4455}
+html.dark .leaflet-tile-pane{filter:brightness(.75) invert(1) contrast(.9) hue-rotate(180deg) saturate(.6)}
+html.dark .mapbtn{background:var(--card)}
+html.dark .pill.alindi,html.dark .tag{color:#FBBF24}html.dark .pill.teslim{color:#4ADE80}
+html.dark .bk,html.dark .warn{color:#FBBF24!important}
+
 /* ===== AVM Sıra ===== */
 .qwrap{display:flex;flex-direction:column;align-items:center;padding:22px 0 4px}
+.adr{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;background:var(--card);border:1.5px dashed color-mix(in srgb,var(--c) 50%,var(--line));border-radius:16px;padding:11px 12px;margin-bottom:10px;font-weight:600;box-shadow:none}
+.adr b{color:var(--blue);font-size:12.5px;white-space:nowrap;align-self:center}
 .ib{width:40px;height:40px;padding:0;border-radius:50%;font-size:17px;flex:none;background:var(--soft)}
 .qbtn{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#FF9A5A,#FF5B2E 60%,#E8401A);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:19px;font-weight:900;box-shadow:0 14px 34px rgba(255,91,46,.45),inset 0 -6px 0 rgba(0,0,0,.08);position:relative;line-height:1.2;text-align:center}
 .qbtn i{font-style:normal;font-size:58px;line-height:1;display:block}
@@ -245,6 +258,10 @@ const store = {
   set(k, v) { try { localStorage.setItem('ek_' + k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem('ek_' + k); } catch (e) {} },
 };
+let DARK = store.get('dark', false);
+function applyDark() { document.documentElement.classList.toggle('dark', DARK); if (NATIVE && Android.setDark) Android.setDark(DARK); }
+window.toggleDark = () => { DARK = !DARK; store.set('dark', DARK); applyDark(); if (tab === 'ekip') renderEkip(); };
+applyDark();
 let TEAM = store.get('team', null);      // ekip kodu
 let ME = store.get('me', 0);             // kurye id
 let AVM = store.get('avm', false);       // bu telefon AVM'de mi
@@ -633,9 +650,9 @@ window.delPool = async (id) => { if (!confirm('Ortak hesap silinsin mi?')) retur
 function renderPaket() {
   const el = $('#pg-paket');
   const gs = groups();
-  const mine = gs.filter((g) => g.carrier === ME && g.owner !== ME && g.active);
+  const mine = gs.filter((g) => g.carrier === ME && g.active).sort((a, b) => b.created - a.created);
   const others = S.couriers.filter((c) => c.id !== ME);
-  const onRoad = gs.filter((g) => g.active && g.carrier !== ME && g.owner !== g.carrier && !g.pool);
+  const onRoad = gs.filter((g) => g.active && g.carrier !== ME && (g.owner !== g.carrier || g.info) && !g.pool);
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const today = {};
   for (const g of gs) for (const p of g.items) if (p.state === 'teslim' && (p.pool || p.owner_id !== p.carrier_id) && (p.updated || 0) >= midnight.getTime()) {
@@ -643,18 +660,27 @@ function renderPaket() {
   }
   let h = '';
   for (const g of mine) {
-    const o = C(g.owner);
-    h += `<div class="hero" style="--c:${g.pool ? POOLC : esc(o ? o.color : '#555')}">
-      <div class="row">${g.pool ? `<span class="dot" style="background:${POOLC};width:52px;height:52px;font-size:24px">📥</span>` : av(o, 52)}<div class="grow"><div class="small mut">Götürüyorsun</div><div class="ht">${esc(g.pool ? poolName(g.pool) : ownerLabel(g))}</div></div>
+    const o = C(g.owner), own = g.owner === ME && !g.pool, inf = g.info;
+    const col = g.pool ? POOLC : own ? 'var(--acc)' : (o ? o.color : '#999');
+    const icon = g.pool ? `<span class="dot" style="background:${POOLC};width:52px;height:52px;font-size:24px">📥</span>` : own ? `<span class="dot" style="background:linear-gradient(135deg,#FF5B2E,#FF8A3D);width:52px;height:52px;font-size:24px">📦</span>` : av(o, 52);
+    const title = g.pool ? poolName(g.pool) : own ? (inf && inf.customer ? inf.customer : 'Kendi paketin') : ownerLabel(g);
+    h += `<div class="hero" style="--c:${esc(col)}">
+      <div class="row">${icon}<div class="grow"><div class="small mut">${own ? 'Senin paketin · ' + hhmm(g.created) : 'Götürüyorsun'}</div><div class="ht">${esc(title)}</div></div>
         <div class="cnt"><b>${g.done}</b>/${g.total}</div></div>
-      <div class="pds">${dots(g.done, g.total)}</div>
-      ${g.info ? `<div class="small" style="margin:-4px 0 10px">${esc(g.info.customer || '')} ${g.info.address ? '· ' + esc(g.info.address) : ''}</div>` : ''}
+      ${g.total > 1 ? `<div class="pds">${dots(g.done, g.total)}</div>` : '<div style="height:10px"></div>'}
+      ${inf && inf.address ? `<button class="adr" onclick="navTo(${inf.id})"><span>📍</span><span class="grow">${esc(inf.address)}</span><b>Haritada aç ›</b></button>` : ''}
+      ${inf && !own && inf.customer ? `<div class="small" style="margin:0 2px 8px">👤 ${esc(inf.customer)}</div>` : ''}
+      ${inf && inf.note ? `<div class="small mut" style="margin:0 2px 8px">${/^[\w\sçğıöşüÇĞİÖŞÜ]/.test(inf.note) ? '📝 ' : ''}${esc(inf.note)}</div>` : ''}
+      ${inf && inf.photo ? `<button class="sm ghost" style="margin-bottom:8px" onclick="fullImg('${SERVER}/api/photo/${esc(inf.photo)}?t=${esc(TEAM)}')">🖼️ Ekran görüntüsü</button>` : ''}
       <button class="ok big" onclick="deliverOne('${esc(g.key)}')">✅ Teslim ettim${g.total > 1 ? ` (${g.done + 1}. paket)` : ''}</button>
-      <div class="acts" style="justify-content:space-between">
-        ${g.pool ? `<button class="sm" onclick="passGrp('${esc(g.key)}')">🙅 Ben alamam → sıradakine</button>` : `${g.total < 3 ? `<button class="sm" onclick="addOne('${esc(g.key)}')">＋1 paket</button>` : '<span></span>'}
-        <button class="sm" onclick="personSheet(${g.owner})">📍📞 ${esc(first(g.owner))}</button>`}
-        ${g.info && g.info.address ? `<button class="sm" onclick="navTo(${g.info.id})">🧭 Yol</button>` : ''}
-        <button class="sm ghost" onclick="cancelGrp('${esc(g.key)}')">İptal</button>
+      <div class="acts">
+        ${inf && inf.phone ? `<button class="sm blue" onclick="callPkg(${inf.id})">📞 Müşteri</button>` : ''}
+        ${!own && !g.pool && o ? `<button class="sm" style="background:${esc(o.color)};color:#fff" onclick="callC(${o.id})">📞 ${esc(first(o.id))}</button><button class="sm" onclick="waC(${o.id})">💬</button>` : ''}
+        ${g.pool ? `<button class="sm" onclick="passGrp('${esc(g.key)}')">🙅 Sıradakine ver</button>` : ''}
+        ${!g.pool && g.total < 3 ? `<button class="sm" onclick="addOne('${esc(g.key)}')">＋1</button>` : ''}
+        ${inf ? `<button class="sm" onclick="pkgForm(${inf.id})">✏️</button>` : ''}
+        <button class="sm" onclick="handOverGrp('${esc(g.key)}')">🔁 Devret</button>
+        <button class="sm ghost" onclick="cancelGrp('${esc(g.key)}')">Sil</button>
       </div></div>`;
   }
   h += poolCards();
@@ -667,7 +693,7 @@ function renderPaket() {
         <b>${esc(c.name)}</b><small class="${st.other ? 'warn' : ''}">${esc(st.txt)}</small>
         ${carried ? `<span class="tag">🛵 ${esc(first(carried.carrier))} ${carried.done}/${carried.total}</span>` : ''}</button>`;
     }).join('') || '<div class="empty">Ekipte başka kurye yok. Ekip sekmesinden ekle.</div>'}</div>`;
-  if (onRoad.length) h += `<h3>Şu an yolda</h3>` + onRoad.map((g) => `<div class="line">${av(C(g.carrier), 30)}<div class="grow"><b>${esc(first(g.carrier))}</b> → ${esc(ownerLabel(g))}</div><span class="pds sm">${dots(g.done, g.total)}</span></div>`).join('');
+  if (onRoad.length) h += `<h3>Şu an yolda</h3>` + onRoad.map((g) => `<div class="line">${av(C(g.carrier), 30)}<div class="grow"><b>${esc(first(g.carrier))}</b> → ${esc(g.owner === g.carrier ? (g.info && (g.info.customer || g.info.address) || 'kendi paketi').slice(0, 40) : ownerLabel(g))}</div><span class="pds sm">${dots(g.done, g.total)}</span></div>`).join('');
   const tk = Object.keys(today);
   if (tk.length) h += `<h3>Bugün teslim edilenler</h3>` + tk.sort((a, b) => today[b] - today[a]).map((k) => { const cr = +k.split('>')[0];
     const ok = k.split('>')[1]; const lbl = ok[0] === 'h' ? '📥 ' + poolName(+ok.slice(1)) : iyelik(cname(+ok));
@@ -676,6 +702,15 @@ function renderPaket() {
   setHTML(el, h);
 }
 function grpOf(key) { return groups().find((g) => g.key === key); }
+window.handOverGrp = (key) => {
+  const g = grpOf(key); if (!g) return;
+  openModal(`<div class="hd"><h2>Kime devrediyorsun?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>` +
+    S.couriers.filter((c) => c.id !== ME).map((c) => `<button class="big" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;background:var(--card)" onclick="doHandGrp('${esc(key)}',${c.id})">${av(c, 34)}<span class="grow" style="text-align:left">${esc(c.name)}</span><span class="small mut">${esc(status(c).txt)}</span></button>`).join(''));
+};
+window.doHandGrp = async (key, cid) => {
+  closeModal(); const g = grpOf(key); if (!g) return;
+  try { for (const p of g.items) if (p.state !== 'teslim') await api('PUT', '/api/packages/' + p.id, { carrier: cid, by: ME }); toast(first(cid) + ' devraldı 🛵'); refresh(); } catch (e) { toast(e.message); }
+};
 window.deliverOne = async (key) => {
   const g = grpOf(key); if (!g) return;
   const p = g.items.find((x) => x.state !== 'teslim'); if (!p) return;
@@ -741,7 +776,7 @@ function pkgCard(p) {
       <button class="sm ghost" onclick="pkgForm(${p.id})">✏️</button>
     </div></div>`;
 }
-window.navTo = (id) => { const p = S.packages.find((x) => x.id === id); if (p) Ext('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.address + ', Manavgat') + '&travelmode=driving'); };
+window.navTo = (id) => { const p = S.packages.find((x) => x.id === id); if (p) Ext('https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(/manavgat|antalya/i.test(p.address) ? p.address : p.address + ', Manavgat, Antalya') + '&travelmode=driving'); };
 window.callPkg = (id) => { const p = S.packages.find((x) => x.id === id); if (p && p.phone) Ext('tel:' + p.phone.replace(/[^\d+]/g, '')); };
 window.callC = (id) => { const c = C(id); if (c && c.phone) Ext('tel:' + c.phone.replace(/[^\d+]/g, '')); };
 window.waC = (id) => { const c = C(id); if (c && c.phone) Ext('https://wa.me/' + c.phone.replace(/\D/g, '').replace(/^0/, '90')); };
@@ -779,25 +814,28 @@ window.onShot = (r) => {
 function parseOrder(text) {
   const lines = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
   const out = { customer: '', address: '', phone: '', note: '', lines };
+  // Uygulama ekranındaki buton/menü yazıları — bunlar asla ad/adres değildir
+  const junk = /^(meşgul|müsait|çevrimiçi|çevrimdışı|chat başlat|sohbet başlat|haritada aç|haritada|mutabakat|hakediş|destek|menu|menü|siparişler|ana sayfa|teslimat adresi|adres|teslim et|teslim al|aldım|yoldayım|ara|mesaj|detay|iptal|geri|tamam|pe|fc|\d{1,2}[:.]\d{2})$/i;
   const phoneRe = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
-  const adrRe = /\b(mah|mahalle|mahallesi|mh\.?|sok|sk\.?|sokak|sokağı|cad|cd\.?|cadde|caddesi|bulvar|blv|bulvarı|no\s*[:.]?\s*\d|apt|apartman|site|sitesi|kat|daire|d:\s*\d|blok)\b/i;
-  const nameLabel = /(müşteri|alıcı|ad\s*soyad|isim|teslim\s*alacak)\s*[:\-]?\s*(.*)$/i;
-  const adrLabel = /^(adres|teslimat adresi)\s*[:\-]?\s*(.*)$/i;
-  const noteLabel = /^(not|sipariş notu|açıklama|adres tarifi)\s*[:\-]?\s*(.*)$/i;
-  const adr = [];
+  const adrRe = /\b(mah|mahalle|mahallesi|mh\.?|sok|sk\.?|sokak|sokağı|cad|cd\.?|cadde|caddesi|bulvar|blv|bulvarı|no\s*[:.]?\s*\d|apt|apartman|site|sitesi|kat\s*[:.]?\s*\d|daire|d:\s*\d|blok)\b/i;
+  const nameLabel = /^(müşteri|alıcı|ad\s*soyad|isim|teslim\s*alacak|müşteri adı)\s*[:\-]?\s*(.*)$/i;
+  const noteLabel = /^(not|sipariş notu|açıklama|adres tarifi|adres notu)\s*[:\-]?\s*(.*)$/i;
+  const earn = /(paket\s*kazanc[ıi]|kazanç)\s*[:\-]?\s*([\d.,]+)/i;
+  const adr = []; const notes = []; let afterAdrLabel = 0;
   lines.forEach((l, i) => {
-    const ph = l.match(phoneRe); if (ph && !out.phone) out.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?90/, '').replace(/^(?!0)/, '0');
     let m;
-    if (!out.customer && (m = l.match(nameLabel))) out.customer = (m[2] || lines[i + 1] || '').trim();
-    if ((m = l.match(adrLabel))) { if (m[2]) adr.push(m[2]); else if (lines[i + 1]) adr.push(lines[i + 1]); return; }
-    if ((m = l.match(noteLabel)) && !out.note) { out.note = (m[2] || lines[i + 1] || '').trim(); return; }
-    if (adrRe.test(l) && !phoneRe.test(l) && l.length > 6) adr.push(l);
+    if ((m = l.match(earn))) { notes.push('💰 ' + m[2] + ' ₺'); return; }
+    const ph = l.match(phoneRe); if (ph && !out.phone) { out.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?90/, '').replace(/^(?!0)/, '0'); return; }
+    if (/^teslimat adresi|^adres\b/i.test(l)) { afterAdrLabel = 3; const rest = l.replace(/^(teslimat adresi|adres)\s*[:\-]?\s*/i, ''); if (rest && !junk.test(rest)) adr.push(rest); return; }
+    if (junk.test(l)) return;
+    if (!out.customer && (m = l.match(nameLabel))) { out.customer = (m[2] || lines[i + 1] || '').trim(); return; }
+    if ((m = l.match(noteLabel))) { const t = (m[2] || lines[i + 1] || '').trim(); if (t) notes.push('📝 ' + t); return; }
+    if (adrRe.test(l) && l.length > 6) { adr.push(l); afterAdrLabel = 0; return; }
+    if (afterAdrLabel > 0 && /\d/.test(l) && l.length > 6) { adr.push(l); afterAdrLabel--; return; }
+    if (/\b(avm|restoran|restaurant|cafe|kafe|burger|pizza|döner|kebap|fc)\b/i.test(l) && l.length > 8 && !adr.length) notes.push('🏪 Alım: ' + l.replace(/^\W+/, '').replace(/^\d\s+(?=[A-ZÇĞİÖŞÜ]{3})/, ''));
   });
   out.address = [...new Set(adr)].join(' ').replace(/\s+/g, ' ').slice(0, 300);
-  if (!out.customer) { // büyük harfle başlayan 2-3 kelimelik, rakamsız satır
-    const c = lines.find((l) => /^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][\wçğıöşüÇĞİÖŞÜ.]*){1,2}$/.test(l) && !adrRe.test(l) && !/(sipariş|toplam|ödeme|kurye|restoran|teslim|adres|tutar|menü|nakit|kredi|kartı|fiyuu|tıkla|gelsin|burger|pizza|döner)/i.test(l));
-    if (c) out.customer = c;
-  }
+  out.note = notes.join(' · ').slice(0, 300);
   return out;
 }
 
@@ -830,7 +868,7 @@ window.savePkg = async (id) => {
   try {
     if (id) await api('PUT', '/api/packages/' + id, b);
     else { if (shot && shot.image) b.photo = shot.image; await api('POST', '/api/packages', b); shot = null; }
-    closeModal(); toast(id ? 'Kaydedildi' : 'Paket eklendi 📦'); pFilter = 'aktif'; openTab('paket'); refresh();
+    closeModal(); toast(id ? 'Kaydedildi' : 'Paket eklendi 📦 en üstte'); openTab('paket'); refresh();
   } catch (e) { toast(e.message); }
 };
 window.delPkg = async (id) => { if (!confirm('Paket silinsin mi?')) return; try { await api('DELETE', '/api/packages/' + id); closeModal(); refresh(); } catch (e) { toast(e.message); } };
@@ -1017,6 +1055,7 @@ function renderEkip() {
     ${NATIVE && Android.bubbleState ? (() => { const bs = Android.bubbleState(); return `<div class="set"><span class="ic" style="background:var(--mebg)">🫧</span><div class="grow"><b>Balon</b><div class="small mut">${bs === 'on' ? (shiftOn ? 'Açık ✓ Uygulamadan çıkınca kenarda görünür' : 'Açık — görünmesi için Mesai\'yi aç') : bs === 'noperm' ? '⚠️ İzin gerekli: dokun, "üstte göster"i aç' : 'Fiyuu\'dayken bile ekranda durur, bildirimi gösterir'}</div></div><button class="toggle ${bs === 'on' ? 'on' : ''}" onclick="toggleBubble()"></button></div>
       ${bs === 'on' ? `<button class="big ghost" style="margin-bottom:8px" onclick="testBubble()">🫧 Balonu dene (uygulamadan çık, 3 sn bekle)</button>` : ''}`; })() : ''}
     ${NATIVE && Android.testNotif ? `<div class="set"><span class="ic" style="background:var(--bluebg)">🔊</span><div class="grow"><b>Bildirim sesleri</b><div class="small mut">Sıra alarmı, kod, paket, mesaj — her birinin sesi farklı</div></div><button class="sm blue" onclick="notifTest()">Dene</button></div>` : ''}
+    <div class="set"><span class="ic" style="background:var(--bluebg)">${DARK ? '🌙' : '☀️'}</span><div class="grow"><b>Karanlık tema</b><div class="small mut">${DARK ? 'Açık — gece gözü yormaz' : 'Kapalı — gündüz güneşte net okunur'}</div></div><button class="toggle ${DARK ? 'on' : ''}" onclick="toggleDark()"></button></div>
     <div class="set"><span class="ic" style="background:var(--okbg)">⬇️</span><div class="grow"><b>Sürüm ${NATIVE ? esc(Android.versionName()) : 'web'}</b><div class="small mut" id="updState">${upd ? 'Yeni sürüm hazır: 1.' + upd.vc : ''}</div></div><button class="sm ${upd ? 'p' : 'blue'}" id="setUpdBtn" onclick="upd ? doUpdate() : checkUpdate(true)">${upd ? 'Güncelle' : 'Denetle'}</button></div>
     <div class="set"><span class="ic" style="background:var(--warnbg)">✏️</span><div class="grow"><b>Ekip adı</b><div class="small mut">${esc(S.team && S.team.name || '')}</div></div><button class="sm" onclick="renameTeam()">Değiştir</button></div>
     <button class="big ghost" style="color:var(--red)" onclick="leaveTeam()">Bu telefonda ekipten çık</button>`;
