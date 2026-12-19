@@ -360,7 +360,7 @@ function beep() {
 }
 // Telefon mesai servisini kapattıysa (pil tasarrufu vb.) uygulama açılınca sessizce yeniden başlat
 function reviveShift() { if (NATIVE && store.get('shiftWanted', false) && !Android.shiftOn() && C(ME)) Android.startShift(JSON.stringify({ server: SERVER, team: TEAM, courier: ME, name: C(ME).name, avm: AVM })); }
-window.addEventListener('appresume', () => { if (TEAM && ME) { refresh().catch(() => {}); shiftOn = NATIVE ? Android.shiftOn() : shiftOn; reviveShift(); renderHeader(); } checkUpdate(); });
+window.addEventListener('appresume', () => { if (tab === 'ekip' && TEAM && ME) setTimeout(renderEkip, 300); if (TEAM && ME) { refresh().catch(() => {}); shiftOn = NATIVE ? Android.shiftOn() : shiftOn; reviveShift(); renderHeader(); } checkUpdate(); });
 
 function openTab(t) {
   tab = t; store.set('tab', t);
@@ -422,7 +422,13 @@ function stopShift() {
   if (NATIVE) Android.stopShift();
   else { if (webWatch) navigator.geolocation.clearWatch(webWatch); webWatch = null; if (ME) api('POST', '/api/loc', { courier: ME, active: false }).catch(() => {}); onShift(false); }
 }
-window.onShift = (on) => { shiftOn = on; renderHeader(); toast(on ? 'Mesai açıldı, konumun ekipte görünüyor' : 'Mesai kapandı'); setTimeout(() => refresh().catch(() => {}), 1500); };
+window.onShift = (on) => { shiftOn = on; renderHeader();
+  if (on && NATIVE && Android.bubbleState && Android.bubbleState() === 'off' && !store.get('bubbleAsked', false)) {
+    store.set('bubbleAsked', true);
+    setTimeout(() => openModal(`<div class="hd"><h2>🫧 Balonu açalım mı?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+      <p>Mesai boyunca ekranda küçük bir balon durur. Fiyuu'dayken sıra isteği, kod ya da paket gelince balon zıplar; dokununca o kısım açılır.</p>
+      <button class="big p" onclick="closeModal();Android.setBubble(true)">Aç</button><button class="big ghost" style="margin-top:8px" onclick="closeModal()">Şimdi değil</button>`), 1200);
+  } toast(on ? 'Mesai açıldı, konumun ekipte görünüyor' : 'Mesai kapandı'); setTimeout(() => refresh().catch(() => {}), 1500); };
 $('#shiftBtn').onclick = () => { shiftOn ? stopShift() : startShift(); };
 
 // ---------- harita ----------
@@ -884,10 +890,13 @@ function renderEkip() {
     ${pools().map((pl) => `<div class="card" style="border-left-color:${POOLC}"><div class="row"><span class="dot" style="background:${POOLC}">🤝</span><div class="grow"><b>${esc(pl.name)}</b><div class="small mut">${members(pl).map((id) => esc(first(id))).join(', ') || 'üye yok'}</div></div><button class="sm ghost" onclick="poolForm(${pl.id})">✏️</button></div></div>`).join('') || '<p class="mut small">Başka birinin hesabına düşen paketleri aranızda sırayla dağıtmak için ekle.</p>'}
     <h3>Ayarlar</h3>
     <div class="card"><div class="row"><div class="grow">Sürüm <b id="verTxt">${NATIVE ? esc(Android.versionName()) : 'web'}</b><div class="small mut" id="updState"></div></div><button class="sm blue" id="setUpdBtn" onclick="upd ? doUpdate() : checkUpdate(true)">${upd ? '⬇️ Şimdi güncelle' : 'Güncellemeleri denetle'}</button></div></div>
+    ${NATIVE && Android.bubbleState ? `<div class="card"><div class="row"><div class="grow"><b>🫧 Balon</b><div class="small mut">Mesai açıkken ekranda sabit durur, Fiyuu'dayken bile. Bildirim gelince dokun, ilgili kısım açılsın. Uzun basınca gizlenir.</div></div>
+      <button id="bubBtn" class="${Android.bubbleState() === 'on' ? 'ok' : ''}" onclick="toggleBubble()">${{ on: 'Açık', noperm: 'İzin ver', off: 'Kapalı' }[Android.bubbleState()]}</button></div></div>` : ''}
     <div class="card"><div class="row"><div class="grow">Ekip adı</div><button class="sm" onclick="renameTeam()">Değiştir</button></div></div>
     <button class="big ghost" style="color:#ff8d7a" onclick="leaveTeam()">Bu telefonda ekipten çık</button>`;
 }
 window.focusFromList = (id) => { openTab('harita'); setTimeout(() => focusC(id), 250); };
+window.toggleBubble = () => { const st = Android.bubbleState(); Android.setBubble(st !== 'on'); setTimeout(() => tab === 'ekip' && renderEkip(), 400); };
 window.renameTeam = async () => { const n = prompt('Yeni ekip adı', S.team.name); if (!n) return; try { await api('PUT', '/api/team', { name: n }); refresh(); } catch (e) { toast(e.message); } };
 function courierForm(id) {
   const c = id ? C(id) : null;

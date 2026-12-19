@@ -42,6 +42,8 @@ public class ShiftService extends Service implements LocationListener {
     static final String ACTION_STOP = "stop";
     static final String CH_RUN = "mesai", CH_MSG = "mesaj", CH_ALARM = "sira_alarm";
     static volatile boolean running;
+    static ShiftService self;
+    static volatile boolean appVisible;
 
     private HandlerThread thread;
     private Handler bg;
@@ -105,6 +107,8 @@ public class ShiftService extends Service implements LocationListener {
             bg.post(poll);
         }
         running = true;
+        self = this;
+        main.post(this::syncBubble);
         return START_STICKY;
     }
 
@@ -223,6 +227,151 @@ public class ShiftService extends Service implements LocationListener {
         }
     };
 
+    // ================= Balon (diğer uygulamaların üstünde) =================
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private android.view.WindowManager wm;
+    private android.widget.FrameLayout bubble;
+    private android.widget.TextView bIcon, bBadge;
+    private android.view.WindowManager.LayoutParams bp;
+    private int bCount = 0;
+    private String bTab = "paket";
+    private boolean bHidden = false;
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    static void appVisibility(boolean v) {
+        appVisible = v;
+        ShiftService s = self;
+        if (s != null) s.main.post(() -> { if (v) { s.bCount = 0; s.bHidden = false; } s.syncBubble(); });
+    }
+
+    static void refreshBubble() {
+        ShiftService s = self;
+        if (s != null) s.main.post(s::syncBubble);
+    }
+
+    /** Balonu göster/gizle: izin + ayar açık + uygulama önde değil + kullanıcı gizlemedi */
+    void syncBubble() {
+        boolean want = running && getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("bubble", false)
+                && android.provider.Settings.canDrawOverlays(this) && !appVisible && !bHidden;
+        if (!want) { removeBubble(); return; }
+        if (bubble == null) addBubble();
+        bBadge.setVisibility(bCount > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+        bBadge.setText(bCount > 9 ? "9+" : String.valueOf(bCount));
+    }
+
+    private void addBubble() {
+        try {
+            wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+            bubble = new android.widget.FrameLayout(this);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bg.setColor(0xFFFF5A36);
+            bg.setStroke(dp(3), 0xFFFFFFFF);
+            bIcon = new android.widget.TextView(this);
+            bIcon.setText("🛵");
+            bIcon.setTextSize(26);
+            bIcon.setGravity(android.view.Gravity.CENTER);
+            bIcon.setBackground(bg);
+            bIcon.setElevation(dp(6));
+            android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(dp(58), dp(58));
+            ip.setMargins(dp(4), dp(8), dp(8), dp(4));
+            bubble.addView(bIcon, ip);
+            android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable();
+            bb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bb.setColor(0xFFE53935);
+            bb.setStroke(dp(2), 0xFFFFFFFF);
+            bBadge = new android.widget.TextView(this);
+            bBadge.setTextColor(0xFFFFFFFF);
+            bBadge.setTextSize(12);
+            bBadge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            bBadge.setGravity(android.view.Gravity.CENTER);
+            bBadge.setBackground(bb);
+            bBadge.setElevation(dp(8));
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(dp(24), dp(24));
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+            bubble.addView(bBadge, lp);
+
+            SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+            bp = new android.view.WindowManager.LayoutParams(
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT, android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            bp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            bp.x = sp.getInt("bx", getResources().getDisplayMetrics().widthPixels - dp(74));
+            bp.y = sp.getInt("by", dp(260));
+            bubble.setOnTouchListener(new android.view.View.OnTouchListener() {
+                float sx, sy; int ox, oy; boolean moved; long downAt;
+                @Override
+                public boolean onTouch(android.view.View v, android.view.MotionEvent ev) {
+                    switch (ev.getActionMasked()) {
+                        case android.view.MotionEvent.ACTION_DOWN:
+                            sx = ev.getRawX(); sy = ev.getRawY(); ox = bp.x; oy = bp.y; moved = false; downAt = System.currentTimeMillis();
+                            bIcon.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80).start();
+                            return true;
+                        case android.view.MotionEvent.ACTION_MOVE:
+                            float dx = ev.getRawX() - sx, dy = ev.getRawY() - sy;
+                            if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true;
+                            if (moved) { bp.x = ox + (int) dx; bp.y = oy + (int) dy; try { wm.updateViewLayout(bubble, bp); } catch (Exception ignored) {} }
+                            return true;
+                        case android.view.MotionEvent.ACTION_UP:
+                            bIcon.animate().scaleX(1f).scaleY(1f).setDuration(80).start();
+                            if (!moved) {
+                                if (System.currentTimeMillis() - downAt > 700) { // uzun bas: gizle (yeni bildirimde geri gelir)
+                                    bHidden = true; buzz(ShiftService.this, 40); syncBubble();
+                                } else openFromBubble();
+                            } else snapToEdge();
+                            return true;
+                    }
+                    return false;
+                }
+            });
+            wm.addView(bubble, bp);
+        } catch (Exception e) {
+            bubble = null;
+        }
+    }
+
+    private void snapToEdge() {
+        int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
+        bp.x = bp.x + dp(35) < w / 2 ? 0 : w - dp(74);
+        bp.y = Math.max(dp(40), Math.min(bp.y, h - dp(160)));
+        try { wm.updateViewLayout(bubble, bp); } catch (Exception ignored) {}
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("bx", bp.x).putInt("by", bp.y).apply();
+    }
+
+    private void openFromBubble() {
+        Intent i = new Intent(this, MainActivity.class);
+        i.putExtra("tab", bTab);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        try { startActivity(i); } catch (Exception ignored) {}
+        bCount = 0;
+        bIcon.setText("🛵");
+    }
+
+    private void removeBubble() {
+        if (bubble != null) {
+            try { wm.removeView(bubble); } catch (Exception ignored) {}
+            bubble = null;
+        }
+    }
+
+    /** Yeni bildirim balona düşer: ikon değişir, sayı artar, balon zıplar */
+    private void bubbleEvent(final String type) {
+        main.post(() -> {
+            bCount++;
+            bHidden = false;
+            bTab = "queue".equals(type) ? "sira" : ("chat".equals(type) || "code".equals(type) || "code_req".equals(type)) ? "sohbet" : "paket";
+            syncBubble();
+            if (bubble != null) {
+                bIcon.setText("queue".equals(type) ? "🔔" : "code_req".equals(type) || "code".equals(type) ? "🔑" : "chat".equals(type) ? "💬" : "📦");
+                bIcon.animate().scaleX(1.25f).scaleY(1.25f).setDuration(150).withEndAction(() ->
+                        bIcon.animate().scaleX(1f).scaleY(1f).setDuration(150).start()).start();
+            }
+        });
+    }
+
     private void handle(JSONObject e) {
         int from = e.optInt("from_id", 0);
         int target = e.optInt("target_id", 0);
@@ -233,6 +382,7 @@ public class ShiftService extends Service implements LocationListener {
         boolean alarm = "queue".equals(type) && avm;
         if ("queue".equals(type) && !avm) return; // sıra isteği sadece AVM telefonunda öter
         if ("status".equals(type)) return; // durumlar bildirim yağdırmasın, uygulamada görünür
+        bubbleEvent(type);
         Intent open = new Intent(this, MainActivity.class);
         boolean chat = "chat".equals(type) || "code".equals(type) || "code_req".equals(type);
         open.putExtra("tab", "queue".equals(type) ? "sira" : chat ? "sohbet" : "paket");
@@ -296,6 +446,8 @@ public class ShiftService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         running = false;
+        self = null;
+        main.post(this::removeBubble);
         try {
             if (lm != null) lm.removeUpdates(this);
         } catch (Exception ignored) {

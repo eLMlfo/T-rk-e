@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private String pendingShift;
     private Uri pendingShare;
     private boolean pageReady;
+    private String pendingTab;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -112,6 +113,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                if (pendingTab != null) {
+                    final String t = pendingTab;
+                    pendingTab = null;
+                    ui.postDelayed(() -> js("window.openTab && openTab(" + JSONObject.quote(t) + ")"), 900);
+                }
                 if (pendingShare != null) {
                     Uri u = pendingShare;
                     pendingShare = null;
@@ -152,7 +158,10 @@ public class MainActivity extends Activity {
             }
         }
         String tab = i.getStringExtra("tab");
-        if (tab != null && pageReady) js("window.openTab && openTab(" + JSONObject.quote(tab) + ")");
+        if (tab != null) {
+            if (pageReady) js("window.openTab && openTab(" + JSONObject.quote(tab) + ")");
+            else pendingTab = tab;
+        }
     }
 
     // ---------- yardımcılar ----------
@@ -431,6 +440,30 @@ public class MainActivity extends Activity {
             ui.post(() -> openExternal(Uri.parse(url)));
         }
 
+        /** "off" | "noperm" | "on" */
+        @JavascriptInterface
+        public String bubbleState() {
+            boolean on = getSharedPreferences(ShiftService.PREFS, MODE_PRIVATE).getBoolean("bubble", false);
+            if (!on) return "off";
+            return Settings.canDrawOverlays(MainActivity.this) ? "on" : "noperm";
+        }
+
+        @JavascriptInterface
+        public void setBubble(boolean on) {
+            ui.post(() -> {
+                getSharedPreferences(ShiftService.PREFS, MODE_PRIVATE).edit().putBoolean("bubble", on).apply();
+                if (on && !Settings.canDrawOverlays(MainActivity.this)) {
+                    js("window.toast && toast('\"Diğer uygulamaların üzerinde göster\" iznini aç, sonra geri dön')");
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                    }
+                }
+                ShiftService.refreshBubble();
+            });
+        }
+
         @JavascriptInterface
         public void copy(String text) {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -446,12 +479,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ShiftService.appVisibility(true);
         web.onResume();
         web.evaluateJavascript("window.dispatchEvent(new Event('appresume'))", null);
     }
 
     @Override
     protected void onPause() {
+        ShiftService.appVisibility(false);
         web.onPause();
         super.onPause();
     }
