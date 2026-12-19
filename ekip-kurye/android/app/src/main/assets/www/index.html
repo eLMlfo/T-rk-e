@@ -190,6 +190,11 @@ html.dark .bk,html.dark .warn{color:#FBBF24!important}
 .moto.off{opacity:.5;filter:grayscale(.7)}
 .moto .nm{margin-top:3px;background:var(--c);color:#fff;font-size:11px;font-weight:800;padding:1px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .moto .st{position:absolute;top:-8px;right:-10px;font-size:15px}
+.cour.sel{background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:14px;outline:2px solid var(--c);padding-left:8px;padding-right:6px}
+.hcnt{background:var(--warnbg);color:#B45309;border-radius:8px;padding:1px 6px;font-weight:800;font-size:11.5px}
+.mapchip{position:absolute;z-index:500;left:50%;transform:translateX(-50%);bottom:28px;background:var(--card);color:var(--tx);box-shadow:0 3px 14px rgba(0,0,0,.25);border-radius:20px;padding:8px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.mapchip button{padding:2px 8px;border-radius:10px;background:var(--soft);margin-left:4px}
+.mcd{width:10px;height:10px;border-radius:50%;display:inline-block}
 .ib{width:40px;height:40px;padding:0;border-radius:50%;font-size:17px;flex:none;background:var(--soft)}
 .qbtn{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#FF9A5A,#FF5B2E 60%,#E8401A);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:19px;font-weight:900;box-shadow:0 14px 34px rgba(255,91,46,.45),inset 0 -6px 0 rgba(0,0,0,.08);position:relative;line-height:1.2;text-align:center}
 .qbtn i{font-style:normal;font-size:58px;line-height:1;display:block}
@@ -536,7 +541,7 @@ window.onShift = (on) => { shiftOn = on; renderHeader();
 $('#shiftBtn').onclick = () => { shiftOn ? stopShift() : startShift(); };
 
 // ---------- harita ----------
-let map = null, markers = {}, houses = {}, fitted = false;
+let map = null, markers = {}, houses = {}, fitted = false, mapSel = null; // mapSel: haritada paketleri gösterilen kurye
 function initMap() {
   if (map) { map.invalidateSize(); return; }
   if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
@@ -551,6 +556,7 @@ function initMap() {
   const mb = document.createElement('button'); mb.className = 'mapbtn'; mb.textContent = '📍 Ben';
   mb.onclick = () => { const c = C(ME); if (c && c.lat != null) map.setView([c.lat, c.lng], 16); else toast('Konumun yok — Mesai\'yi aç'); };
   $('#map').appendChild(mb);
+  const ch = document.createElement('div'); ch.id = 'mapChip'; ch.className = 'mapchip'; $('#map').appendChild(ch);
   // 🍔 Alım noktaları (sabit)
   for (const pu of PICKUPS) L.marker([pu.lat, pu.lng], { icon: L.divIcon({ html: `<div class="pu">${pu.avm ? '🏬' : '🍔'}</div>`, className: '', iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: -500 })
     .addTo(map).bindTooltip(pu.n, { direction: 'top', offset: [0, -10] });
@@ -560,9 +566,11 @@ function renderMap() {
   const list = $('#mapList');
   const cs = S.couriers.slice().sort((a, b) => (b.active - a.active) || ((b.loc_at || 0) - (a.loc_at || 0)));
   setHTML(list, `<div class="row" style="margin-bottom:4px"><b class="grow">${esc(S.team && S.team.name || '')}</b><button class="sm ghost" onclick="fitAll()">Herkesi göster</button></div>` +
-    cs.map((c) => { const st = status(c); return `<div class="cour" onclick="personSheet(${c.id})"><span class="dot" style="background:${esc(c.color)};${st.live ? '' : 'opacity:.5'}">${esc(ini(c.name))}</span>
+    cs.map((c) => { const st = status(c); const hn = S.packages.filter((p) => p.carrier_id === c.id && p.state !== 'teslim').length; return `<div class="cour ${mapSel === c.id ? 'sel' : ''}" style="--c:${esc(c.color)}" onclick="selCourier(${c.id})"><span class="dot" style="background:${esc(c.color)};${st.live ? '' : 'opacity:.5'}">${esc(ini(c.name))}</span>
       <div class="grow"><b>${esc(c.name)}</b>${c.id === ME ? ' <span class="mut small">(sen)</span>' : ''}<div class="small ${st.other ? '' : 'mut'}" style="${st.other ? 'color:var(--warn);font-weight:700' : ''}">${esc(st.txt)}</div></div>
-      <div class="small mut" style="text-align:right">${c.loc_at ? ago(c.loc_at) : ''}${st.live && c.speed > 3 ? '<br>' + Math.round(c.speed) + ' km/s' : ''}</div></div>`; }).join(''));
+      <div class="small mut" style="text-align:right">${hn ? `<span class="hcnt">🏠 ${hn}</span><br>` : ''}${c.loc_at ? ago(c.loc_at) : ''}</div><button class="ib" style="width:34px;height:34px;font-size:15px" onclick="event.stopPropagation();personSheet(${c.id})">›</button></div>`; }).join(''));
+  const chip = $('#mapChip');
+  if (chip) { const sc = C(mapSel); chip.innerHTML = sc ? `<span style="background:${esc(sc.color)}" class="mcd"></span>🏠 <b>${esc(sc.id === ME ? 'Benim paketlerim' : iyelik(sc.name) + ' paketleri')}</b> <span class="mut">(${S.packages.filter((p) => p.carrier_id === sc.id && p.state !== 'teslim').length})</span><button onclick="selCourier(null)">✕</button>` : '👆 Bir isme dokun → o kişinin 🏠 paketleri'; }
   if (!map) return;
   // 🛵 Kuryeler: yeni konuma kayarak gider
   const seen = {};
@@ -576,13 +584,13 @@ function renderMap() {
     const pop = `<b>${esc(c.name)}</b><br>${esc(st.txt)}<br><span style="color:#888">${ago(c.loc_at)}</span><br><a href="#" onclick="personSheet(${c.id});return false">Detay · 📞 · 🧭</a>`;
     const m = markers[c.id];
     if (m) { if (m._ih !== html) { m.setIcon(icon); m._ih = html; } m.getPopup().setContent(pop); glide(m, [c.lat, c.lng]); }
-    else { markers[c.id] = L.marker([c.lat, c.lng], { icon, zIndexOffset: 1000 }).addTo(map).bindPopup(pop); markers[c.id]._ih = html; }
+    else { markers[c.id] = L.marker([c.lat, c.lng], { icon, zIndexOffset: 1000 }).addTo(map).bindPopup(pop); markers[c.id]._ih = html; markers[c.id].on('click', () => { if (mapSel !== c.id) selCourier(c.id); }); }
   }
   for (const id in markers) if (!seen[id]) { map.removeLayer(markers[id]); delete markers[id]; }
   // 🏠 Teslimat noktaları: teslim edilince kaybolur
   const hseen = {};
   for (const p of S.packages) {
-    if (p.state === 'teslim' || p.lat == null) continue;
+    if (p.state === 'teslim' || p.lat == null || p.carrier_id !== mapSel) continue;
     hseen[p.id] = 1;
     const car = C(p.carrier_id), col = car ? car.color : '#999', e = pex(p);
     const html = `<div class="hs" style="--c:${esc(col)}"><i>🏠</i><b>${esc(ini(car ? car.name : '?'))}</b></div>`;
@@ -611,6 +619,7 @@ function glide(m, to) {
   m._raf = requestAnimationFrame(step);
 }
 window.placeHouse = (id) => {
+  const pp = S.packages.find((x) => x.id === id); if (pp) mapSel = pp.carrier_id;
   openTab('harita');
   setTimeout(() => { if (!map) return; toast('👆 Haritada teslimat adresine dokun', 5000); $('#map').style.cursor = 'crosshair';
     map.once('click', (ev) => { $('#map').style.cursor = ''; fixHouse(id, ev.latlng.lat, ev.latlng.lng); }); }, 400);
@@ -624,6 +633,13 @@ async function fixHouse(id, lat, lng) {
     toast('📍 Konum düzeltildi — bu adres artık hep burada', 3000); refresh();
   } catch (er) { toast(er.message); }
 }
+window.selCourier = (id) => {
+  mapSel = mapSel === id ? null : id;
+  renderMap();
+  if (mapSel && map) { const ll = Object.values(houses).map((h) => h.getLatLng()); const m = markers[mapSel]; if (m) ll.push(m.getLatLng());
+    if (ll.length > 1) map.fitBounds(L.latLngBounds(ll).pad(0.25)); else if (ll.length) map.setView(ll[0], 15);
+    if (!Object.keys(houses).length) toast(first(mapSel) + "'in haritada paketi yok", 2500); }
+};
 window.fitAll = () => { const ll = Object.values(markers).concat(Object.values(houses)).map((m) => m.getLatLng()); if (!map || !ll.length) return; if (ll.length === 1) map.setView(ll[0], 15); else map.fitBounds(L.latLngBounds(ll).pad(0.2)); };
 window.focusC = (id) => { const m = markers[id]; if (!m) return toast(first(id) + ' henüz konum paylaşmadı'); map.setView(m.getLatLng(), 16); m.openPopup(); };
 
@@ -905,10 +921,11 @@ function parseShot(text) {
     lines.forEach((l, i) => {
       if (/hazırlanıyor|hazır$|yolda|teslim edildi|atandı|bekliyor/i.test(l) && l.length < 20) o.status = l;
       const t = l.match(/^\D{0,3}(\d{1,2}[:.]\d{2})\s*$/); if (t && !o.otime && i > 2) o.otime = t[1].replace('.', ':');
-      if (/ödeme\s*tip/i.test(l)) { const nx = lines.slice(i + 1, i + 4).find((x) => /ödeme|nakit|kart|online|kapıda/i.test(x)); if (nx) o.pay = nx.replace(/\s*tutar.*$/i, '').trim(); }
+      if (/ödeme\s*tip/i.test(l)) { const nx = lines.slice(i + 1, i + 5).find((x) => /ödeme|nakit|kart|online|kapıda|internetten/i.test(x) && !/ödeme\s*tip/i.test(x)); if (nx) o.pay = nx.replace(/\s*tutar.*$/i, '').trim(); }
       const am = l.match(/([\d.]+,\d{2})\s*₺?/); if (am && /tutar/i.test(lines.slice(Math.max(0, i - 2), i + 1).join(' ')) && !o.amount) o.amount = am[1];
     });
-    if (!o.pay) { const pl = lines.find((l) => /online ödeme|kapıda|nakit|kredi kart/i.test(l)); if (pl) o.pay = pl; }
+    if (!o.pay) { const pl = lines.find((l) => /online ödeme|internetten|kapıda|nakit|kredi kart|banka kart/i.test(l)); if (pl) o.pay = pl; }
+    if (o.pay) { const pm = o.pay.match(/\s*([\d.]+,\d{2})\s*₺?\s*$/); if (pm) { o.amount = pm[1]; o.pay = o.pay.slice(0, pm.index).trim(); } }
     if (!o.amount) { const am = lines.map((l) => l.match(/([\d.]+,\d{2})\s*₺/)).filter(Boolean).map((m) => m[1]).filter((v) => v !== o.earn); if (am.length) o.amount = am[am.length - 1]; }
     // İsim + platform satırı: "Kenan Yemeksepeti"
     const nl = lines.find((l) => PLATFORMS.some((pf) => new RegExp(pf.replace(' ', '\\s*'), 'i').test(l)) && !/ödeme/i.test(l));
@@ -919,14 +936,15 @@ function parseShot(text) {
     if (rl) o.restaurant = rl.trim();
   }
   if (isBack) {
-    const i0 = lines.findIndex((l) => /teslimat\s*adres/i.test(l));
+    // Satırların sırası telefona göre değişebiliyor: adresi kalıbından tanı (sokak/cadde/no/kat/daire…)
+    const adrRe = /\b(sokak|sk\.?|sok\.?|cadde|caddesi|cad\.?|cd\.?|bulvar|bulvarı|blv\.?|mah\.?|mahalle|mahallesi|mh\.?|site|sitesi|apt|apartman|blok)\b|\bno\s*[:.]?\s*\d|\bkat\s*[:.]?\s*\d|\bdaire\s*[:.]?\s*\d|\d+\.\s*sokak/i;
+    const bad = /kazanc|ödeme|tutar|meşgul|teslimat adres|haritada|chat|mutabakat|hakediş|destek|menu|novada|avm\s*fc/i;
     const adr = [];
-    for (let i = i0 + 1; i < lines.length && adr.length < 3; i++) {
-      const l = lines[i].replace(/haritada\s*aç\s*→?/i, '').trim();
-      if (!l || junk.test(l)) { if (adr.length) break; continue; }
-      if (/chat|mutabakat|hakediş|destek/i.test(l)) break;
-      adr.push(l);
-    }
+    lines.forEach((l, i) => {
+      const t = l.replace(/haritada\s*aç\s*→?/i, '').trim();
+      if (!t || bad.test(t) || junk.test(t)) return;
+      if (adrRe.test(t) || (adr.length && adr.lastIdx === i - 1 && /şirket|ev\b|iş\b|kat|daire|apt|tarif/i.test(t))) { adr.push(t); adr.lastIdx = i; }
+    });
     o.address = adr.join(' ').replace(/\s+/g, ' ').slice(0, 300);
   }
   return o;
@@ -1298,7 +1316,7 @@ function renderEkip() {
     <div class="set"><span class="ic" style="background:var(--warnbg)">✏️</span><div class="grow"><b>Ekip adı</b><div class="small mut">${esc(S.team && S.team.name || '')}</div></div><button class="sm" onclick="renameTeam()">Değiştir</button></div>
     <button class="big ghost" style="color:var(--red)" onclick="leaveTeam()">Bu telefonda ekipten çık</button>`;
 }
-window.focusFromList = (id) => { openTab('harita'); setTimeout(() => focusC(id), 250); };
+window.focusFromList = (id) => { mapSel = id; openTab('harita'); setTimeout(() => { selCourier(null); selCourier(id); }, 300); };
 window.toggleBubble = () => {
   const st = Android.bubbleState();
   if (st === 'on') { Android.setBubble(false); toast('Balon kapandı'); }
