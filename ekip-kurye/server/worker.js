@@ -35,6 +35,8 @@ async function init(env) {
   if (ready) return;
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
+  try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN pool INTEGER').run(); } catch (e) { /* zaten var */ }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS pools (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, name TEXT, members TEXT, idx INTEGER, created INTEGER)').run();
   ready = true;
 }
 
@@ -64,6 +66,27 @@ function iyelik(name) { // Tolga'nın, Umut'un, Salih'in
   const vs = low.match(/[aeıioöuü]/g); const v = vs ? vs[vs.length - 1] : 'e';
   const h = { a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', i: 'i', ö: 'ü', ü: 'ü' }[v];
   return n + "'" + (/[aeıioöuü]$/.test(low) ? 'n' : '') + h + 'n';
+}
+
+// Ortak hesap: paketi kime verelim? Mesaide + boşta olan, sonra bugün bu hesaptan en az paket atan, sonra sıra.
+async function pickCarrier(env, T, pool, exclude) {
+  const now = Date.now();
+  let mem = [];
+  try { mem = JSON.parse(pool.members || '[]').map(Number); } catch (e) {}
+  const cs = (await env.DB.prepare('SELECT id,active,loc_at FROM couriers WHERE team=?').bind(T).all()).results;
+  const busy = (await env.DB.prepare(`SELECT carrier_id AS id, COUNT(*) AS n FROM packages WHERE team=? AND state!='teslim' GROUP BY carrier_id`).bind(T).all()).results;
+  const today = (await env.DB.prepare(`SELECT carrier_id AS id, COUNT(*) AS n FROM packages WHERE team=? AND pool=? AND created>? GROUP BY carrier_id`).bind(T, pool.id, now - 14 * HOUR).all()).results;
+  const n = mem.length;
+  const list = mem.map((id, i) => {
+    const c = cs.find((x) => x.id === id);
+    if (!c || exclude.includes(id)) return null;
+    const live = c.active && c.loc_at && now - c.loc_at < 10 * 60e3 ? 0 : 1;
+    return { id, i, k: [live, (busy.find((x) => x.id === id) || {}).n || 0, (today.find((x) => x.id === id) || {}).n || 0, (i - (pool.idx || 0) + n) % n] };
+  }).filter(Boolean);
+  if (!list.length) return null;
+  list.sort((a, b) => { for (let j = 0; j < 4; j++) if (a.k[j] !== b.k[j]) return a.k[j] - b.k[j]; return 0; });
+  await env.DB.prepare('UPDATE pools SET idx=? WHERE id=?').bind((list[0].i + 1) % n, pool.id).run();
+  return list[0].id;
 }
 
 function newCode() {
@@ -185,7 +208,8 @@ async function route(req, env, url, p) {
         ? env.DB.prepare('SELECT * FROM events WHERE team=? AND id>? ORDER BY id LIMIT 50').bind(T, since)
         : env.DB.prepare('SELECT * FROM events WHERE team=? ORDER BY id DESC LIMIT 1').bind(T),
     ]);
-    return json({ team, now, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
+    const pools = (await env.DB.prepare('SELECT * FROM pools WHERE team=? ORDER BY id').bind(T).all()).results;
+    return json({ team, now, pools, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
   }
 
   // Bildirimler (telefondaki arka plan servisi okur)
@@ -300,6 +324,55 @@ async function route(req, env, url, p) {
     if (cur && cur.photo) await env.FOTO.delete(cur.photo);
     await env.DB.prepare('DELETE FROM packages WHERE id=? AND team=?').bind(+mm[1], T).run();
     return json({ ok: true });
+  }
+
+  // Ortak hesaplar
+  if (p === '/api/pools' && m === 'POST') {
+    const name = clean(body.name, 40) || 'Ortak hesap';
+    const mem = (Array.isArray(body.members) ? body.members : []).map(Number).filter(Boolean).slice(0, 10);
+    const r = await env.DB.prepare('INSERT INTO pools (team,name,members,idx,created) VALUES (?,?,?,0,?)').bind(T, name, JSON.stringify(mem), now).run();
+    return json({ id: r.meta.last_row_id });
+  }
+  mm = p.match(/^\/api\/pools\/(\d+)$/);
+  if (mm && m === 'PUT') {
+    const cur = await env.DB.prepare('SELECT * FROM pools WHERE id=? AND team=?').bind(+mm[1], T).first();
+    if (!cur) return err('Ortak hesap yok', 404);
+    const mem = Array.isArray(body.members) ? JSON.stringify(body.members.map(Number).filter(Boolean).slice(0, 10)) : cur.members;
+    await env.DB.prepare('UPDATE pools SET name=?, members=? WHERE id=?').bind(clean(body.name ?? cur.name, 40) || cur.name, mem, cur.id).run();
+    return json({ ok: true });
+  }
+  if (mm && m === 'DELETE') {
+    await env.DB.prepare('DELETE FROM pools WHERE id=? AND team=?').bind(+mm[1], T).run();
+    return json({ ok: true });
+  }
+  mm = p.match(/^\/api\/pools\/(\d+)\/drop$/);
+  if (mm && m === 'POST') {
+    const pool = await env.DB.prepare('SELECT * FROM pools WHERE id=? AND team=?').bind(+mm[1], T).first();
+    if (!pool) return err('Ortak hesap yok', 404);
+    const count = Math.max(1, Math.min(3, +body.count || 1));
+    const by = +body.by || null;
+    const carrier = +body.to || (await pickCarrier(env, T, pool, []));
+    if (!carrier) return err('Ortak hesapta üye yok');
+    const grp = crypto.randomUUID().slice(0, 12);
+    const ins = [];
+    for (let i = 0; i < count; i++) ins.push(env.DB.prepare(`INSERT INTO packages (team,owner_id,carrier_id,customer,address,phone,note,photo,state,created,updated,created_by,grp,pool)
+      VALUES (?,NULL,?,'','','','',NULL,'alindi',?,?,?,?,?)`).bind(T, carrier, now, now, by, grp, pool.id));
+    await env.DB.batch(ins);
+    if (carrier !== by) await event(env, T, 'pkg', by, carrier, `📥 ${pool.name}: ${count} paket sende! Sıra sendeydi.`);
+    return json({ carrier, grp });
+  }
+  mm = p.match(/^\/api\/pools\/pass\/([\w-]+)$/);
+  if (mm && m === 'POST') {
+    const rows = (await env.DB.prepare(`SELECT * FROM packages WHERE team=? AND grp=? AND state!='teslim'`).bind(T, mm[1]).all()).results;
+    if (!rows.length || !rows[0].pool) return err('Paket yok', 404);
+    const pool = await env.DB.prepare('SELECT * FROM pools WHERE id=? AND team=?').bind(rows[0].pool, T).first();
+    if (!pool) return err('Ortak hesap yok', 404);
+    const by = +body.by || rows[0].carrier_id;
+    const next = await pickCarrier(env, T, pool, [rows[0].carrier_id]);
+    if (!next) return err('Sırada başka kimse yok');
+    await env.DB.prepare(`UPDATE packages SET carrier_id=?, updated=? WHERE team=? AND grp=? AND state!='teslim'`).bind(next, now, T, mm[1]).run();
+    await event(env, T, 'pkg', by, next, `📥 ${pool.name}: ${await nameOf(env, T, by)} alamadı, ${rows.length} paket sende!`);
+    return json({ carrier: next });
   }
 
   // AVM sırası
