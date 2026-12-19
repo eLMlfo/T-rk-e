@@ -36,6 +36,7 @@ async function init(env) {
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN pool INTEGER').run(); } catch (e) { /* zaten var */ }
+  try { await env.DB.prepare('ALTER TABLE events ADD COLUMN ref INTEGER').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat_at INTEGER').run(); } catch (e) { /* zaten var */ }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, from_id INTEGER, to_id INTEGER, kind TEXT, text TEXT, ref INTEGER, created INTEGER)').run();
@@ -98,10 +99,12 @@ function newCode() {
   return Array.from(b, (x) => a[x % a.length]).join('');
 }
 
-async function event(env, team, type, from, target, text) {
-  await env.DB.prepare('INSERT INTO events (team,type,from_id,target_id,text,created) VALUES (?,?,?,?,?,?)')
-    .bind(team, type, from || null, target || null, text, Date.now()).run();
+async function event(env, team, type, from, target, text, ref) {
+  await env.DB.prepare('INSERT INTO events (team,type,from_id,target_id,text,created,ref) VALUES (?,?,?,?,?,?,?)')
+    .bind(team, type, from || null, target || null, text, Date.now(), ref || null).run();
 }
+// Kodlar sadece alıcısına görünür
+const maskEv = (list, me) => list.map((e) => (e.type === 'code' && e.target_id !== me ? { ...e, text: e.text.replace(/: \S+$/, '') } : e));
 
 async function nameOf(env, team, id) {
   if (!id) return '';
@@ -217,7 +220,7 @@ async function route(req, env, url, p) {
     const me = parseInt(url.searchParams.get('me') || '0', 10) || 0;
     const msgs = me ? (await env.DB.prepare('SELECT * FROM messages WHERE team=? AND created>? AND (to_id IS NULL OR to_id=? OR from_id=?) ORDER BY id DESC LIMIT 150').bind(T, now - 36 * HOUR, me, me).all()).results.reverse() : [];
     for (const x of msgs) if (x.kind === 'code' && now - x.created > 10 * 60e3) x.text = '••••';
-    return json({ team, now, pools, messages: msgs, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
+    return json({ team, now, pools, messages: msgs, couriers: c.results, packages: pk.results, queue: q.results, events: since ? maskEv(ev.results, me) : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
   }
 
   // Bildirimler (telefondaki arka plan servisi okur)
@@ -229,7 +232,7 @@ async function route(req, env, url, p) {
     }
     const ev = await env.DB.prepare('SELECT * FROM events WHERE team=? AND id>? ORDER BY id LIMIT 30').bind(T, since).all();
     const last = ev.results.length ? ev.results[ev.results.length - 1].id : since;
-    return json({ events: ev.results, last });
+    return json({ events: maskEv(ev.results, parseInt(url.searchParams.get('me') || '0', 10) || 0), last });
   }
 
   // Kuryeler
@@ -339,7 +342,10 @@ async function route(req, env, url, p) {
   if (mm && m === 'PUT') {
     const id = +mm[1], st = clean(body.stat, 60);
     await env.DB.prepare('UPDATE couriers SET stat=?, stat_at=? WHERE id=? AND team=?').bind(st || null, st ? now : null, id, T).run();
-    if (st) await event(env, T, 'status', id, null, `${await nameOf(env, T, id)}: ${st}`);
+    if (st) {
+      const sos = st.startsWith('🆘');
+      await event(env, T, sos ? 'sos' : 'status', id, null, sos ? `🆘 ${await nameOf(env, T, id)} YARDIM İSTİYOR! Konumuna bak, ara.` : `${await nameOf(env, T, id)}: ${st}`);
+    }
     return json({ ok: true });
   }
 
@@ -354,8 +360,8 @@ async function route(req, env, url, p) {
     const r = await env.DB.prepare('INSERT INTO messages (team,from_id,to_id,kind,text,ref,created) VALUES (?,?,?,?,?,?,?)')
       .bind(T, from, to, kind, text, +body.ref || null, now).run();
     const fn = await nameOf(env, T, from);
-    const note = kind === 'code_req' ? `🔑 ${fn} kod istiyor: ${text}` : kind === 'code' ? `🔑 ${fn} kodu gönderdi` : `💬 ${fn}${to ? '' : ' (ekip)'}: ${text}`;
-    await event(env, T, kind === 'msg' ? 'chat' : kind, from, to, note.slice(0, 160));
+    const note = kind === 'code_req' ? `🔑 ${fn} kod istiyor: ${text}` : kind === 'code' ? `🔑 ${fn} kodu gönderdi: ${text}` : `💬 ${fn}${to ? '' : ' (ekip)'}: ${text}`;
+    await event(env, T, kind === 'msg' ? 'chat' : kind, from, to, note.slice(0, 160), r.meta.last_row_id);
     return json({ id: r.meta.last_row_id });
   }
 
@@ -415,7 +421,7 @@ async function route(req, env, url, p) {
     const open = await env.DB.prepare(`SELECT id FROM queue WHERE team=? AND courier_id=? AND state='bekliyor'`).bind(T, id).first();
     if (open) return json({ id: open.id, already: true });
     const r = await env.DB.prepare('INSERT INTO queue (team,courier_id,state,created) VALUES (?,?,?,?)').bind(T, id, 'bekliyor', now).run();
-    await event(env, T, 'queue', id, null, `${await nameOf(env, T, id)} sıraya girmek istiyor 🔔`);
+    await event(env, T, 'queue', id, null, `${await nameOf(env, T, id)} sıraya girmek istiyor 🔔`, r.meta.last_row_id);
     return json({ id: r.meta.last_row_id });
   }
   mm = p.match(/^\/api\/queue\/(\d+)$/);

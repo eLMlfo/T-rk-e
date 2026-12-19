@@ -63,18 +63,32 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF12161C);
-        // WebView kendi iç boşluğunu (padding) yok sayar; o yüzden bir kutunun içine koyup boşluğu kutuya veriyoruz.
-        // Böylece üstte saat/şarj çubuğu, altta jest çubuğu ve klavye uygulamanın üstüne binmez (Android 15+).
+        web.setBackgroundColor(0xFFF3F5FB);
+        // Üstte saat çubuğunun arkası turuncu (başlıkla bütün), altta beyaz; içerik çubukların altına girmez.
         final android.widget.FrameLayout box = new android.widget.FrameLayout(this);
-        box.setBackgroundColor(0xFF12161C);
-        box.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        box.setBackgroundColor(0xFFFFFFFF);
+        final android.view.View topBar = new android.view.View(this);
+        topBar.setBackgroundColor(0xFFFF6A35);
+        final android.widget.FrameLayout.LayoutParams wlp = new android.widget.FrameLayout.LayoutParams(-1, -1);
+        box.addView(web, wlp);
+        final android.widget.FrameLayout.LayoutParams tlp = new android.widget.FrameLayout.LayoutParams(-1, 0, android.view.Gravity.TOP);
+        box.addView(topBar, tlp);
         setContentView(box);
+        Notif.channels(this);
+        if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+            // saat/şarj ikonları beyaz (turuncu üstte), alt çubuk ikonları koyu (beyaz altta)
+            getWindow().getInsetsController().setSystemBarsAppearance(
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             box.setOnApplyWindowInsetsListener((v, in) -> {
                 android.graphics.Insets bars = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime = in.getInsets(android.view.WindowInsets.Type.ime());
-                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                wlp.setMargins(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+                web.setLayoutParams(wlp);
+                tlp.height = bars.top;
+                topBar.setLayoutParams(tlp);
                 return android.view.WindowInsets.CONSUMED;
             });
             box.requestApplyInsets();
@@ -461,6 +475,31 @@ public class MainActivity extends Activity {
                     }
                 }
                 ShiftService.refreshBubble();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean testBubble() {
+            return ShiftService.testBubble();
+        }
+
+        /** Her türden örnek bildirim (sesleri duymak için) */
+        @JavascriptInterface
+        public void testNotif() {
+            ui.post(() -> {
+                Notif.channels(MainActivity.this);
+                String[][] ex = {{"queue", "Tolga sıraya girmek istiyor 🔔"}, {"code_req", "🔑 Sero kod istiyor: Ali'nin hesabı — giriş yapıyorum"},
+                        {"pkg", "Umut, senin 2 paketini götürüyor 🛵"}, {"chat", "💬 Tolga: AVM'de kimse var mı?"}};
+                for (int k = 0; k < ex.length; k++) {
+                    final int n = k;
+                    ui.postDelayed(() -> {
+                        try {
+                            JSONObject e = new JSONObject();
+                            e.put("type", ex[n][0]); e.put("text", ex[n][1]); e.put("from_id", 0); e.put("ref", 0);
+                            Notif.show(MainActivity.this, e, 900 + n);
+                        } catch (Exception ignored) {}
+                    }, 400 + n * 2200L);
+                }
             });
         }
 
