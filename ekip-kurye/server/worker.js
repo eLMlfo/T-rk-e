@@ -37,6 +37,9 @@ async function init(env) {
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN pool INTEGER').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE events ADD COLUMN ref INTEGER').run(); } catch (e) { /* zaten var */ }
+  for (const col of ['extra TEXT', 'lat REAL', 'lng REAL', 'photo2 TEXT']) {
+    try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN ' + col).run(); } catch (e) { /* zaten var */ }
+  }
   try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat_at INTEGER').run(); } catch (e) { /* zaten var */ }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, from_id INTEGER, to_id INTEGER, kind TEXT, text TEXT, ref INTEGER, created INTEGER)').run();
@@ -93,6 +96,45 @@ async function pickCarrier(env, T, pool, exclude) {
   return list[0].id;
 }
 
+// Adres → konum (OpenStreetMap Nominatim, ücretsiz). Düzeltilen konumlar kalıcı hatırlanır.
+const geoNorm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]+/g, ' ').trim();
+function geoParts(addr) {
+  let a = String(addr || '').replace(/\s+/g, ' ');
+  a = a.replace(/\b(kat|daire|apt\.?\s*no|apt|blok|şirket|d)\s*[:.]?\s*[\w./-]*/gi, ' ').replace(/\s+/g, ' ').trim();
+  const no = (String(addr).match(/\bno\s*[:.]?\s*(\d+[a-z]?)/i) || [])[1] || '';
+  const st = (a.match(/(\d+\s*\.?\s*(sokak|sk|sok|cadde|cad|cd|bulvar|blv)\.?)|([a-zçğıöşüA-ZÇĞİÖŞÜ]+\s+(caddesi|cad\.?|cd\.?|sokağı|sokak|sk\.?|bulvarı|blv\.?))/i) || [])[0] || '';
+  const street = st.replace(/\bsk\b\.?|\bsok\b\.?/i, 'Sokak').replace(/\bcd\b\.?|\bcad\b\.?/i, 'Caddesi').replace(/\bblv\b\.?/i, 'Bulvarı').replace(/(\d+)\s*\.?\s*Sokak/i, '$1. Sokak').trim();
+  let mah = (a.match(/([a-zçğıöşüA-ZÇĞİÖŞÜ]+(\s+[a-zçğıöşüA-ZÇĞİÖŞÜ]+)?)\s+(mahallesi|mah\.?|mh\.?)/i) || [])[1] || '';
+  if (!mah) mah = (a.match(/^([a-zçğıöşüA-ZÇĞİÖŞÜ]+(\s+[a-zçğıöşüA-ZÇĞİÖŞÜ]+)?)\s+(antalya|manavgat)/i) || [])[1] || '';
+  return { street, no, mah: mah.replace(/\b(antalya|manavgat)\b/gi, '').trim() };
+}
+async function geocode(env, addr) {
+  const p = geoParts(addr);
+  const key = geoNorm([p.mah, p.street, p.no].join(' ')) || geoNorm(addr).slice(0, 80);
+  const fix = await env.FOTO.get('geo:fix:' + key, 'json');
+  if (fix) return { ...fix, level: 'düzeltilmiş', key };
+  const cached = await env.FOTO.get('geo:' + key, 'json');
+  if (cached) return { ...cached, key };
+  const base = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&viewbox=31.20,36.95,31.70,36.62&bounded=1&accept-language=tr';
+  const tries = [];
+  if (p.street && p.no) tries.push(['tam', `&street=${encodeURIComponent(p.no + ' ' + p.street)}&city=Manavgat&state=Antalya`]);
+  if (p.street && p.mah) tries.push(['sokak', `&q=${encodeURIComponent(p.street + ', ' + p.mah + ', Manavgat')}`]);
+  if (p.street) tries.push(['sokak', `&street=${encodeURIComponent(p.street)}&city=Manavgat&state=Antalya`]);
+  if (p.mah) tries.push(['mahalle', `&q=${encodeURIComponent(p.mah + ', Manavgat, Antalya')}`]);
+  for (const [level, qs] of tries) {
+    try {
+      const r = await fetch(base + qs, { headers: { 'User-Agent': 'EkipKurye/1.0 (github.com/eLMlfo/T-rk-e)' } });
+      const d = await r.json();
+      if (d && d[0]) {
+        const out = { lat: +d[0].lat, lng: +d[0].lon, level };
+        await env.FOTO.put('geo:' + key, JSON.stringify(out), { expirationTtl: 30 * 86400 });
+        return { ...out, key };
+      }
+    } catch (e) {}
+  }
+  return { lat: null, lng: null, level: 'bulunamadı', key };
+}
+
 function newCode() {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const b = crypto.getRandomValues(new Uint8Array(8));
@@ -105,6 +147,25 @@ async function event(env, team, type, from, target, text, ref) {
 }
 // Kodlar sadece alıcısına görünür
 const maskEv = (list, me) => list.map((e) => (e.type === 'code' && e.target_id !== me ? { ...e, text: e.text.replace(/: \S+$/, '') } : e));
+
+// Ekran görüntüsünden gelen ek bilgiler (ön/arka yüz), konum, ikinci fotoğraf, ortak hesap
+async function savePkgExtra(env, T, body, grp, id) {
+  const sets = [], vals = [];
+  if (body.extra !== undefined) { sets.push('extra=?'); vals.push(clean(typeof body.extra === 'string' ? body.extra : JSON.stringify(body.extra), 3000)); }
+  if (body.lat !== undefined && body.lng !== undefined) { sets.push('lat=?', 'lng=?'); vals.push(isFinite(+body.lat) && body.lat !== null ? +body.lat : null, isFinite(+body.lng) && body.lng !== null ? +body.lng : null); }
+  if (body.pool !== undefined && grp) { sets.push('pool=?'); vals.push(+body.pool || null); }
+  for (const [k, col] of [['photo', 'photo'], ['photo2', 'photo2']]) {
+    if (!body[k] || (k === 'photo' && grp)) continue;
+    const b64 = String(body[k]).replace(/^data:image\/\w+;base64,/, '');
+    if (b64.length > 2_000_000) continue;
+    const key = T + '-' + crypto.randomUUID();
+    await env.FOTO.put(key, Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { expirationTtl: 36 * 3600 });
+    sets.push(col + '=?'); vals.push(key);
+  }
+  if (!sets.length) return;
+  if (grp) await env.DB.prepare(`UPDATE packages SET ${sets.join(',')} WHERE team=? AND grp=?`).bind(...vals, T, grp).run();
+  else await env.DB.prepare(`UPDATE packages SET ${sets.join(',')} WHERE team=? AND id=?`).bind(...vals, T, id).run();
+}
 
 async function nameOf(env, team, id) {
   if (!id) return '';
@@ -277,8 +338,16 @@ async function route(req, env, url, p) {
 
   // Paketler
   if (p === '/api/packages' && m === 'POST') {
-    const owner = +body.owner || null, carrier = +body.carrier || null, by = +body.by || null;
+    const owner = +body.owner || null, by = +body.by || null;
+    let carrier = +body.carrier || null;
     const count = Math.max(1, Math.min(3, +body.count || 1));
+    const poolId = +body.pool || null;
+    let poolRow = null;
+    if (poolId) {
+      poolRow = await env.DB.prepare('SELECT * FROM pools WHERE id=? AND team=?').bind(poolId, T).first();
+      if (!poolRow) return err('Ortak hesap yok');
+      if (!carrier) carrier = await pickCarrier(env, T, poolRow, []);
+    }
     const grp = clean(body.grp, 40) || crypto.randomUUID().slice(0, 12);
     let photo = null;
     if (body.photo) {
@@ -297,13 +366,15 @@ async function route(req, env, url, p) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(T, owner, carrier, clean(body.customer, 80), clean(body.address, 300),
       clean(body.phone, 20), clean(body.note, 300), i ? null : photo, body.state === 'yolda' ? 'yolda' : 'alindi', now, now, by, grp));
     const res = await env.DB.batch(ins);
+    await savePkgExtra(env, T, body, grp);
     if (carrier && owner && carrier !== owner) {
       const cn = await nameOf(env, T, carrier), on = await nameOf(env, T, owner);
       await event(env, T, 'pkg', carrier, owner, body.grp ? `${cn} senin 1 paketini daha aldı 📦` : `${cn}, ${count === 1 ? 'senin paketini' : 'senin ' + count + ' paketini'} götürüyor 🛵`);
     } else if (carrier && by && carrier !== by) {
       await event(env, T, 'pkg', by, carrier, `${await nameOf(env, T, by)} sana paket verdi: ${clean(body.customer, 40) || 'müşteri'}`);
     }
-    return json({ id: res[0].meta.last_row_id, grp });
+    if (poolRow && carrier && carrier !== by) await event(env, T, 'pkg', by, carrier, `📥 ${poolRow.name}: paket sende! ${clean(body.customer, 30)} ${clean(body.address, 60)}`.trim());
+    return json({ id: res[0].meta.last_row_id, grp, carrier });
   }
   mm = p.match(/^\/api\/packages\/(\d+)$/);
   if (mm && m === 'PUT') {
@@ -316,6 +387,7 @@ async function route(req, env, url, p) {
     await env.DB.prepare(`UPDATE packages SET state=?, carrier_id=?, owner_id=?, customer=?, address=?, phone=?, note=?, updated=? WHERE id=?`)
       .bind(st, carrier, owner, clean(body.customer ?? cur.customer, 80), clean(body.address ?? cur.address, 300),
         clean(body.phone ?? cur.phone, 20), clean(body.note ?? cur.note, 300), now, id).run();
+    await savePkgExtra(env, T, body, null, id);
     const by = +body.by || carrier;
     if (st === 'teslim' && cur.state !== 'teslim' && owner && owner !== by) {
       let prog = '';
@@ -346,6 +418,17 @@ async function route(req, env, url, p) {
       const sos = st.startsWith('🆘');
       await event(env, T, sos ? 'sos' : 'status', id, null, sos ? `🆘 ${await nameOf(env, T, id)} YARDIM İSTİYOR! Konumuna bak, ara.` : `${await nameOf(env, T, id)}: ${st}`);
     }
+    return json({ ok: true });
+  }
+
+  // Adres → konum
+  if (p === '/api/geo' && m === 'GET') {
+    return json(await geocode(env, clean(url.searchParams.get('q'), 300)));
+  }
+  if (p === '/api/geo' && m === 'PUT') {
+    const key = clean(body.key, 120), lat = +body.lat, lng = +body.lng;
+    if (!key || !isFinite(lat) || !isFinite(lng)) return err('Eksik');
+    await env.FOTO.put('geo:fix:' + key, JSON.stringify({ lat, lng }));
     return json({ ok: true });
   }
 

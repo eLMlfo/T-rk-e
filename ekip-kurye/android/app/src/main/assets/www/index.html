@@ -172,6 +172,24 @@ html.dark .bk,html.dark .warn{color:#FBBF24!important}
 .qwrap{display:flex;flex-direction:column;align-items:center;padding:22px 0 4px}
 .adr{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;background:var(--card);border:1.5px dashed color-mix(in srgb,var(--c) 50%,var(--line));border-radius:16px;padding:11px 12px;margin-bottom:10px;font-weight:600;box-shadow:none}
 .adr b{color:var(--blue);font-size:12.5px;white-space:nowrap;align-self:center}
+.upbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(135deg,#FF5B2E,#FF8A3D);color:#fff;border-radius:22px;padding:16px;margin-bottom:12px;box-shadow:0 8px 22px rgba(255,91,46,.35)}
+.upbtn span{font-size:32px}.upbtn b{font-size:18px;display:block}.upbtn small{opacity:.9;font-weight:600}.upbtn i{font-style:normal;font-size:30px;font-weight:900;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center}
+.kvs{background:var(--card);border-radius:16px;padding:4px 12px;box-shadow:var(--sh)}
+.kv{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}
+.kv span:first-child{width:22px}.kv .mut{width:70px;font-size:12.5px;flex:none}.kv b{flex:1;font-size:14.5px}
+.ownchips{display:flex;flex-wrap:wrap;gap:8px}
+.oc{border:2px solid var(--c);background:var(--card);color:var(--tx);border-radius:14px;padding:10px 14px;font-size:15px}
+.oc.act{background:var(--c);color:#fff}
+.hs{position:relative;width:34px;height:34px;border-radius:12px 12px 12px 3px;transform:rotate(-45deg);background:var(--card);border:3px solid var(--c);box-shadow:0 3px 10px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+.hs i{transform:rotate(45deg);font-style:normal;font-size:16px}
+.hs b{position:absolute;top:-9px;right:-9px;transform:rotate(45deg);background:var(--c);color:#fff;font-size:10px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.pu{font-size:20px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.moto{display:flex;flex-direction:column;align-items:center}
+.moto .mb{width:42px;height:42px;border-radius:50%;background:var(--c);border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 3px 12px rgba(0,0,0,.35);position:relative}
+.moto.live .mb::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--c);animation:ring 1.8s infinite}
+.moto.off{opacity:.5;filter:grayscale(.7)}
+.moto .nm{margin-top:3px;background:var(--c);color:#fff;font-size:11px;font-weight:800;padding:1px 7px;border-radius:8px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.moto .st{position:absolute;top:-8px;right:-10px;font-size:15px}
 .ib{width:40px;height:40px;padding:0;border-radius:50%;font-size:17px;flex:none;background:var(--soft)}
 .qbtn{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#FF9A5A,#FF5B2E 60%,#E8401A);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:19px;font-weight:900;box-shadow:0 14px 34px rgba(255,91,46,.45),inset 0 -6px 0 rgba(0,0,0,.08);position:relative;line-height:1.2;text-align:center}
 .qbtn i{font-style:normal;font-size:58px;line-height:1;display:block}
@@ -518,7 +536,7 @@ window.onShift = (on) => { shiftOn = on; renderHeader();
 $('#shiftBtn').onclick = () => { shiftOn ? stopShift() : startShift(); };
 
 // ---------- harita ----------
-let map = null, markers = {}, fitted = false;
+let map = null, markers = {}, houses = {}, fitted = false;
 function initMap() {
   if (map) { map.invalidateSize(); return; }
   if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
@@ -533,6 +551,9 @@ function initMap() {
   const mb = document.createElement('button'); mb.className = 'mapbtn'; mb.textContent = '📍 Ben';
   mb.onclick = () => { const c = C(ME); if (c && c.lat != null) map.setView([c.lat, c.lng], 16); else toast('Konumun yok — Mesai\'yi aç'); };
   $('#map').appendChild(mb);
+  // 🍔 Alım noktaları (sabit)
+  for (const pu of PICKUPS) L.marker([pu.lat, pu.lng], { icon: L.divIcon({ html: `<div class="pu">${pu.avm ? '🏬' : '🍔'}</div>`, className: '', iconSize: [24, 24], iconAnchor: [12, 12] }), zIndexOffset: -500 })
+    .addTo(map).bindTooltip(pu.n, { direction: 'top', offset: [0, -10] });
   renderMap();
 }
 function renderMap() {
@@ -543,22 +564,67 @@ function renderMap() {
       <div class="grow"><b>${esc(c.name)}</b>${c.id === ME ? ' <span class="mut small">(sen)</span>' : ''}<div class="small ${st.other ? '' : 'mut'}" style="${st.other ? 'color:var(--warn);font-weight:700' : ''}">${esc(st.txt)}</div></div>
       <div class="small mut" style="text-align:right">${c.loc_at ? ago(c.loc_at) : ''}${st.live && c.speed > 3 ? '<br>' + Math.round(c.speed) + ' km/s' : ''}</div></div>`; }).join(''));
   if (!map) return;
+  // 🛵 Kuryeler: yeni konuma kayarak gider
   const seen = {};
   for (const c of S.couriers) {
     if (c.lat == null) continue;
     seen[c.id] = 1;
     const st = status(c);
     const se = (statOf(c).match(/^\S+/) || [''])[0];
-    const html = `<div class="mk ${st.live ? 'live' : 'off'}" style="background:${esc(c.color)};color:${esc(c.color)};width:38px;height:38px"><span style="color:#fff">${esc(ini(c.name))}</span>${se ? `<span class="st">${esc(se)}</span>` : ''}</div>`;
-    const icon = L.divIcon({ html, className: '', iconSize: [38, 38], iconAnchor: [19, 19] });
-    const pop = `<b>${esc(c.name)}</b><br>${esc(st.txt)}<br><span style="color:#666">${ago(c.loc_at)}</span><br><a href="#" onclick="personSheet(${c.id});return false">Detay · 📞 · 🧭</a>`;
-    if (markers[c.id]) { markers[c.id].setLatLng([c.lat, c.lng]).setIcon(icon); markers[c.id].getPopup().setContent(pop); }
-    else markers[c.id] = L.marker([c.lat, c.lng], { icon }).addTo(map).bindPopup(pop);
+    const html = `<div class="moto ${st.live ? 'live' : 'off'}" style="--c:${esc(c.color)}"><div class="mb">🛵${se ? `<span class="st">${esc(se)}</span>` : ''}</div><span class="nm">${esc(first(c.id))}</span></div>`;
+    const icon = L.divIcon({ html, className: '', iconSize: [60, 62], iconAnchor: [30, 24] });
+    const pop = `<b>${esc(c.name)}</b><br>${esc(st.txt)}<br><span style="color:#888">${ago(c.loc_at)}</span><br><a href="#" onclick="personSheet(${c.id});return false">Detay · 📞 · 🧭</a>`;
+    const m = markers[c.id];
+    if (m) { if (m._ih !== html) { m.setIcon(icon); m._ih = html; } m.getPopup().setContent(pop); glide(m, [c.lat, c.lng]); }
+    else { markers[c.id] = L.marker([c.lat, c.lng], { icon, zIndexOffset: 1000 }).addTo(map).bindPopup(pop); markers[c.id]._ih = html; }
   }
   for (const id in markers) if (!seen[id]) { map.removeLayer(markers[id]); delete markers[id]; }
-  if (!fitted && Object.keys(markers).length) { fitted = true; fitAll(); }
+  // 🏠 Teslimat noktaları: teslim edilince kaybolur
+  const hseen = {};
+  for (const p of S.packages) {
+    if (p.state === 'teslim' || p.lat == null) continue;
+    hseen[p.id] = 1;
+    const car = C(p.carrier_id), col = car ? car.color : '#999', e = pex(p);
+    const html = `<div class="hs" style="--c:${esc(col)}"><i>🏠</i><b>${esc(ini(car ? car.name : '?'))}</b></div>`;
+    const pop = `<b>🏠 ${esc(e.name || p.customer || 'Teslimat')}</b><br><span style="color:#666">${esc(p.address || '')}</span><br>🛵 ${esc(car ? car.name : '—')}${p.pool ? ' · 📥 ' + esc(poolName(p.pool)) : ''}${e.otime ? ' · 🕐 ' + esc(e.otime) : ''}<br>
+      <a href="#" onclick="navTo(${p.id});return false">🧭 Yol tarifi</a> · <a href="#" onclick="openTab('paket');return false">📦 Karta git</a><br><small style="color:#888">Yanlış yerdeyse basılı tutup sürükle</small>`;
+    const h = houses[p.id];
+    if (h) { if (h._ih !== html) { h.setIcon(L.divIcon({ html, className: '', iconSize: [34, 34], iconAnchor: [6, 34] })); h._ih = html; } h.getPopup().setContent(pop); if (!h._drag) h.setLatLng([p.lat, p.lng]); }
+    else {
+      const hm = L.marker([p.lat, p.lng], { icon: L.divIcon({ html, className: '', iconSize: [34, 34], iconAnchor: [6, 34] }), draggable: true, zIndexOffset: 200 }).addTo(map).bindPopup(pop);
+      hm._ih = html;
+      hm.on('dragstart', () => { hm._drag = true; });
+      hm.on('dragend', async () => { const ll = hm.getLatLng(); hm._drag = false; await fixHouse(p.id, ll.lat, ll.lng); });
+      houses[p.id] = hm;
+    }
+  }
+  for (const id in houses) if (!hseen[id]) { map.removeLayer(houses[id]); delete houses[id]; }
+  if (!fitted && (Object.keys(markers).length || Object.keys(houses).length)) { fitted = true; fitAll(); }
 }
-window.fitAll = () => { const ll = Object.values(markers).map((m) => m.getLatLng()); if (!map || !ll.length) return; if (ll.length === 1) map.setView(ll[0], 15); else map.fitBounds(L.latLngBounds(ll).pad(0.2)); };
+// Marker'ı yeni konuma 1.5 sn'de kaydır (zıplamasın)
+function glide(m, to) {
+  const from = m.getLatLng(); if (Math.abs(from.lat - to[0]) < 1e-7 && Math.abs(from.lng - to[1]) < 1e-7) return;
+  if (map.distance(from, to) > 3000) return m.setLatLng(to);
+  cancelAnimationFrame(m._raf); const t0 = performance.now(), D = 1500;
+  const step = (t) => { const k = Math.min(1, (t - t0) / D), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    m.setLatLng([from.lat + (to[0] - from.lat) * e, from.lng + (to[1] - from.lng) * e]); if (k < 1) m._raf = requestAnimationFrame(step); };
+  m._raf = requestAnimationFrame(step);
+}
+window.placeHouse = (id) => {
+  openTab('harita');
+  setTimeout(() => { if (!map) return; toast('👆 Haritada teslimat adresine dokun', 5000); $('#map').style.cursor = 'crosshair';
+    map.once('click', (ev) => { $('#map').style.cursor = ''; fixHouse(id, ev.latlng.lat, ev.latlng.lng); }); }, 400);
+};
+async function fixHouse(id, lat, lng) {
+  const p = S.packages.find((x) => x.id === id); if (!p) return;
+  const e = pex(p);
+  try {
+    await api('PUT', '/api/packages/' + id, { lat, lng, by: ME });
+    if (e.geoKey) await api('PUT', '/api/geo', { key: e.geoKey, lat, lng });
+    toast('📍 Konum düzeltildi — bu adres artık hep burada', 3000); refresh();
+  } catch (er) { toast(er.message); }
+}
+window.fitAll = () => { const ll = Object.values(markers).concat(Object.values(houses)).map((m) => m.getLatLng()); if (!map || !ll.length) return; if (ll.length === 1) map.setView(ll[0], 15); else map.fitBounds(L.latLngBounds(ll).pad(0.2)); };
 window.focusC = (id) => { const m = markers[id]; if (!m) return toast(first(id) + ' henüz konum paylaşmadı'); map.setView(m.getLatLng(), 16); m.openPopup(); };
 
 // ---------- paketler ----------
@@ -574,7 +640,7 @@ function groups() {
     x.items.sort((a, b) => a.id - b.id);
     x.total = x.items.length; x.done = x.items.filter((p) => p.state === 'teslim').length;
     x.active = x.done < x.total; x.last = Math.max(...x.items.map((p) => p.updated || p.created));
-    x.info = x.items.find((p) => p.customer || p.address);
+    x.info = x.items.find((p) => p.customer || p.address || p.extra);
     return x;
   });
 }
@@ -658,7 +724,7 @@ function renderPaket() {
   for (const g of gs) for (const p of g.items) if (p.state === 'teslim' && (p.pool || p.owner_id !== p.carrier_id) && (p.updated || 0) >= midnight.getTime()) {
     const k = p.carrier_id + '>' + (p.pool ? 'h' + p.pool : p.owner_id); today[k] = (today[k] || 0) + 1;
   }
-  let h = '';
+  let h = `<button class="upbtn" onclick="shotNew()"><span>📸</span><div class="grow"><b>Paket yükle</b><small>Fiyuu ekranının ön ve arka yüzünü birlikte seç</small></div><i>＋</i></button>`;
   for (const g of mine) {
     const o = C(g.owner), own = g.owner === ME && !g.pool, inf = g.info;
     const col = g.pool ? POOLC : own ? 'var(--acc)' : (o ? o.color : '#999');
@@ -670,6 +736,9 @@ function renderPaket() {
       ${g.total > 1 ? `<div class="pds">${dots(g.done, g.total)}</div>` : '<div style="height:10px"></div>'}
       ${inf && inf.address ? `<button class="adr" onclick="navTo(${inf.id})"><span>📍</span><span class="grow">${esc(inf.address)}</span><b>Haritada aç ›</b></button>` : ''}
       ${inf && !own && inf.customer ? `<div class="small" style="margin:0 2px 8px">👤 ${esc(inf.customer)}</div>` : ''}
+      ${inf && pex(inf).side === 'front' ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="shotNew()">🟡 Arka yüz (adres) eksik — yükle</button>` : ''}
+      ${inf && pex(inf).side === 'back' ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="shotNew()">🟡 Ön yüz (isim/ödeme) eksik — yükle</button>` : ''}
+      ${inf && inf.lat == null ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="placeHouse(${inf.id})">📍 Konum yok — haritada işaretle</button>` : ''}
       ${inf && inf.note ? `<div class="small mut" style="margin:0 2px 8px">${/^[\w\sçğıöşüÇĞİÖŞÜ]/.test(inf.note) ? '📝 ' : ''}${esc(inf.note)}</div>` : ''}
       ${inf && inf.photo ? `<button class="sm ghost" style="margin-bottom:8px" onclick="fullImg('${SERVER}/api/photo/${esc(inf.photo)}?t=${esc(TEAM)}')">🖼️ Ekran görüntüsü</button>` : ''}
       <button class="ok big" onclick="deliverOne('${esc(g.key)}')">✅ Teslim ettim${g.total > 1 ? ` (${g.done + 1}. paket)` : ''}</button>
@@ -698,7 +767,7 @@ function renderPaket() {
   if (tk.length) h += `<h3>Bugün teslim edilenler</h3>` + tk.sort((a, b) => today[b] - today[a]).map((k) => { const cr = +k.split('>')[0];
     const ok = k.split('>')[1]; const lbl = ok[0] === 'h' ? '📥 ' + poolName(+ok.slice(1)) : iyelik(cname(+ok));
     return `<div class="line">${av(C(cr), 30)}<div class="grow"><b>${esc(first(cr))}</b> → ${esc(lbl)}</div><b class="num">${today[k]} paket ✓</b></div>`; }).join('');
-  h += `<button class="big ghost" style="margin-top:18px" onclick="shotNew()">📸 Adresli paket ekle (ekran görüntüsü)</button>`;
+  h += `<button class="big ghost" style="margin-top:18px" onclick="pkgForm()">✍️ Elle paket ekle</button>`;
   setHTML(el, h);
 }
 function grpOf(key) { return groups().find((g) => g.key === key); }
@@ -798,19 +867,188 @@ window.doHand = async (id, cid) => { closeModal(); try { await api('PUT', '/api/
 let shot = null; // {image, text}
 window.shotNew = () => {
   if (NATIVE) { Android.pickShot(); return; }
-  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-  i.onchange = () => { const f = i.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => shrink(r.result, (img) => onShot({ image: img, text: '' })); r.readAsDataURL(f); };
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true;
+  i.onchange = () => { const fs = [...i.files]; const out = []; fs.forEach((f) => { const r = new FileReader(); r.onload = () => shrink(r.result, (img) => { out.push({ image: img, text: '' }); if (out.length === fs.length) onShots(out); }); r.readAsDataURL(f); }); };
   i.click();
 };
 function shrink(src, cb) { const im = new Image(); im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)); const c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', .62)); }; im.src = src; }
-window.onShotStart = () => toast('Ekran görüntüsü okunuyor…', 1500);
-window.onShot = (r) => {
-  if (r.cancel) return;
-  if (r.error) toast(r.error);
+window.onShotStart = (n) => toast((n > 1 ? n + ' ekran görüntüsü' : 'Ekran görüntüsü') + ' okunuyor…', 1800);
+// ===================== PAKET YÜKLEME v2 (ön yüz + arka yüz, aynı paketi engelleme) =====================
+const PICKUPS = [
+  { n: 'Nova Mall AVM', lat: 36.78087, lng: 31.42563, avm: true, k: /nova|novada|avm/i },
+  { n: 'Side Burger King', lat: 36.77722, lng: 31.39760, k: /side.*burger|burger king.*side/i },
+  { n: 'Manavgat Burger King', lat: 36.78696, lng: 31.44428, k: /burger king|bk\b/i },
+  { n: '242 Burger', lat: 36.78555, lng: 31.44803, k: /242/ },
+  { n: 'Boston Cafe', lat: 36.78562, lng: 31.44811, k: /boston/i },
+  { n: 'Çikolata Evim', lat: 36.78064, lng: 31.44576, k: /çikolata|cikolata/i },
+  { n: 'Burger Bros', lat: 36.78642, lng: 31.43763, k: /burger\s*bro/i },
+  { n: 'Ehl-i Keyf · Ahmet Burger', lat: 36.78449, lng: 31.43037, k: /ehl|keyf|ahmet/i },
+];
+const PLATFORMS = ['Yemeksepeti', 'Yemek Sepeti', 'Getir', 'Trendyol', 'Migros', 'Tıkla Gelsin', 'Fiyuu', 'Telefon', 'Web'];
+const fpNorm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]+/g, '');
+const pex = (p) => { try { return p && p.extra ? (typeof p.extra === 'string' ? JSON.parse(p.extra) : p.extra) : {}; } catch (e) { return {}; } };
+
+// Fiyuu ekranını oku: ön yüz (isim, platform, restoran, saat, ödeme, tutar) / arka yüz (adres, kazanç)
+function parseShot(text) {
+  const lines = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const all = lines.join('\n');
+  const o = { side: 'unknown', name: '', platform: '', restaurant: '', status: '', otime: '', pay: '', amount: '', address: '', earn: '', pickup: '', phone: '', lines };
+  const isFront = /ödeme\s*tip|tutar|teslim\s*al\b|hazırlanıyor|yolda|hazır\b/i.test(all);
+  const isBack = /teslimat\s*adres|haritada\s*aç/i.test(all);
+  o.side = isFront && isBack ? 'both' : isFront ? 'front' : isBack ? 'back' : 'unknown';
+  const em = all.match(/paket\s*kazanc[ıi]\s*[:\-]?\s*([\d.,]+)/i); if (em) o.earn = em[1];
+  const pk = lines.find((l) => /avm|novada|nova mall|burger|cafe|kafe|keyf|çikolata|boston|242/i.test(l) && !/teslimat|kazanc/i.test(l) && l.length > 5);
+  if (pk) o.pickup = pk.replace(/^\W*\d?\s+(?=[A-ZÇĞİÖŞÜ]{3})/, '').replace(/\s+(pe|fc pe)$/i, '').trim();
+  const ph = all.match(/(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/); if (ph) o.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?90/, '').replace(/^(?!0)/, '0');
+  const junk = /^(meşgul|müsait|çevrimiçi|çevrimdışı|chat başlat|sohbet başlat|haritada aç|mutabakat|hakediş|destek|menu|menü|teslim al|teslim et|ödeme tipi|tutar|pe|fc|teslimat adresi|\d{1,2}[:.]\d{2})$/i;
+  if (isFront) {
+    lines.forEach((l, i) => {
+      if (/hazırlanıyor|hazır$|yolda|teslim edildi|atandı|bekliyor/i.test(l) && l.length < 20) o.status = l;
+      const t = l.match(/^\D{0,3}(\d{1,2}[:.]\d{2})\s*$/); if (t && !o.otime && i > 2) o.otime = t[1].replace('.', ':');
+      if (/ödeme\s*tip/i.test(l)) { const nx = lines.slice(i + 1, i + 4).find((x) => /ödeme|nakit|kart|online|kapıda/i.test(x)); if (nx) o.pay = nx.replace(/\s*tutar.*$/i, '').trim(); }
+      const am = l.match(/([\d.]+,\d{2})\s*₺?/); if (am && /tutar/i.test(lines.slice(Math.max(0, i - 2), i + 1).join(' ')) && !o.amount) o.amount = am[1];
+    });
+    if (!o.pay) { const pl = lines.find((l) => /online ödeme|kapıda|nakit|kredi kart/i.test(l)); if (pl) o.pay = pl; }
+    if (!o.amount) { const am = lines.map((l) => l.match(/([\d.]+,\d{2})\s*₺/)).filter(Boolean).map((m) => m[1]).filter((v) => v !== o.earn); if (am.length) o.amount = am[am.length - 1]; }
+    // İsim + platform satırı: "Kenan Yemeksepeti"
+    const nl = lines.find((l) => PLATFORMS.some((pf) => new RegExp(pf.replace(' ', '\\s*'), 'i').test(l)) && !/ödeme/i.test(l));
+    if (nl) { const pf = PLATFORMS.find((pf) => new RegExp(pf.replace(' ', '\\s*'), 'i').test(nl)); o.platform = pf.replace('Yemek Sepeti', 'Yemeksepeti'); o.name = nl.replace(new RegExp(pf.replace(' ', '\\s*'), 'i'), '').replace(/hazırlanıyor|yolda/ig, '').trim(); }
+    if (!o.name) { const c = lines.find((l, i) => i > 2 && /^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)?$/.test(l) && !junk.test(l)); if (c) o.name = c; }
+    // Restoran: büyük harfli kısa satır (POPEYES), alım yeri satırı değil
+    const rl = lines.find((l) => /^[A-ZÇĞİÖŞÜ0-9&' .-]{3,24}$/.test(l) && !junk.test(l) && l !== o.pickup && !/kazanc|ödeme|tutar|meşgul|teslim/i.test(l) && !/^\d/.test(l));
+    if (rl) o.restaurant = rl.trim();
+  }
+  if (isBack) {
+    const i0 = lines.findIndex((l) => /teslimat\s*adres/i.test(l));
+    const adr = [];
+    for (let i = i0 + 1; i < lines.length && adr.length < 3; i++) {
+      const l = lines[i].replace(/haritada\s*aç\s*→?/i, '').trim();
+      if (!l || junk.test(l)) { if (adr.length) break; continue; }
+      if (/chat|mutabakat|hakediş|destek/i.test(l)) break;
+      adr.push(l);
+    }
+    o.address = adr.join(' ').replace(/\s+/g, ' ').slice(0, 300);
+  }
+  return o;
+}
+const fpF = (x) => (x.name || x.otime) ? fpNorm(x.name) + '|' + fpNorm(x.otime) + '|' + fpNorm(x.restaurant) : '';
+const fpB = (x) => x.address ? fpNorm(x.address).slice(0, 60) : '';
+function noteOf(x) {
+  return [x.restaurant && '🍔 ' + x.restaurant, x.otime && '🕐 ' + x.otime, x.pay && '💳 ' + x.pay, x.amount && '🧾 ' + x.amount + ' ₺', x.earn && '💰 ' + x.earn + ' ₺'].filter(Boolean).join(' · ');
+}
+function mergeParts(a, b) { // a: mevcut, b: yeni — boş olanları doldur
+  const out = { ...a };
+  for (const k of ['name', 'platform', 'restaurant', 'status', 'otime', 'pay', 'amount', 'address', 'earn', 'pickup', 'phone']) if (!out[k] && b[k]) out[k] = b[k];
+  const hasF = !!(out.name || out.otime || out.pay), hasB = !!out.address;
+  out.side = hasF && hasB ? 'both' : hasF ? 'front' : hasB ? 'back' : 'unknown';
+  return out;
+}
+const recentActive = () => S.packages.filter((p) => p.state !== 'teslim' && S.now - p.created < 5 * 3600e3);
+function findDup(x) {
+  const f = fpF(x), b = fpB(x);
+  return recentActive().find((p) => { const e = pex(p); return (f && e.fpF && e.fpF === f) || (b && e.fpB && e.fpB === b); });
+}
+function findIncomplete(x) { // bu kişinin son 20 dk'daki yarım paketleri (diğer yüzü eksik)
+  return recentActive().filter((p) => {
+    const e = pex(p); if (p.created_by !== ME || S.now - p.created > 20 * 60e3) return false;
+    if (x.side === 'front') return e.side === 'back';
+    if (x.side === 'back') return e.side === 'front';
+    return false;
+  });
+}
+
+let shotQueue = [];
+window.onShots = (arr) => {
   if (!TEAM || !ME) return toast('Önce ekibe gir ve kendini seç');
-  shot = { image: r.image || null, text: r.text || '' };
-  pkgForm(null, parseOrder(shot.text));
+  const list = (arr || []).filter((r) => !r.cancel);
+  list.filter((r) => r.error).forEach((r) => toast(r.error));
+  const items = list.filter((r) => r.image || r.text).map((r) => ({ img: r.image || null, x: parseShot(r.text || '') }));
+  if (!items.length) return;
+  // Aynı seçimde bir ön + bir arka yüz → tek paket
+  const fr = items.filter((i) => i.x.side === 'front'), bk = items.filter((i) => i.x.side === 'back');
+  if (items.length === 2 && fr.length === 1 && bk.length === 1) {
+    shotQueue = [{ x: mergeParts(fr[0].x, bk[0].x), imgs: [fr[0].img, bk[0].img] }];
+  } else shotQueue = items.map((i) => ({ x: i.x, imgs: [i.img] }));
+  nextShot();
 };
+window.onShot = (r) => window.onShots([r]);
+function nextShot() {
+  const c = shotQueue.shift(); if (!c) return;
+  const dup = findDup(c.x);
+  if (dup) {
+    openModal(`<div class="hd"><h2>⚠️ Bu paket zaten var</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
+      <div class="hero" style="--c:var(--warn)"><b>${esc(pex(dup).name || dup.customer || 'Paket')}</b><div class="small mut">${esc(dup.address || '')}</div>
+      <div class="small" style="margin-top:6px">📤 <b>${esc(first(dup.created_by))}</b> ${hhmm(dup.created)}'de yükledi · şu an <b>${esc(first(dup.carrier_id))}</b>'de</div></div>
+      <p class="small mut">Aynı paketi iki kez eklemiyorum, karışıklık olmasın.</p>
+      <button class="big p" onclick="closeModal();openTab('paket');nextShot()">Tamam</button>`);
+    return;
+  }
+  const inc = findIncomplete(c.x);
+  if (inc.length === 1) return mergeInto(inc[0], c);
+  if (inc.length > 1) {
+    window._mc = c;
+    openModal(`<div class="hd"><h2>Hangi pakete ait?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+      <p class="small mut">Bu ${c.x.side === 'back' ? 'arka yüz (adres)' : 'ön yüz (isim/ödeme)'} — eksik olan paketini seç:</p>
+      ${inc.map((p) => `<button class="big" style="margin-bottom:8px;text-align:left;background:var(--card)" onclick="closeModal();mergeInto(S.packages.find(q=>q.id===${p.id}),window._mc)"><b>${esc(pex(p).name || p.address || 'Paket')}</b><div class="small mut">${hhmm(p.created)} · ${esc(noteOf(pex(p)) || p.address || '')}</div></button>`).join('')}
+      <button class="big ghost" onclick="closeModal();confirmShot(window._mc)">Hayır, yeni paket</button>`);
+    return;
+  }
+  confirmShot(c);
+}
+window.nextShot = nextShot;
+window.mergeInto = async (p, c) => {
+  const e = mergeParts(pex(p), c.x);
+  e.fpF = fpF(e); e.fpB = fpB(e);
+  const body = { by: ME, customer: e.name || p.customer, address: e.address || p.address, phone: e.phone || p.phone, note: noteOf(e), extra: e };
+  if (c.imgs[0]) body[p.photo ? 'photo2' : 'photo'] = c.imgs[0];
+  if (e.address && p.lat == null) { const g = await geo(e.address); if (g) { body.lat = g.lat; body.lng = g.lng; e.geoKey = g.key; e.geoLevel = g.level; } }
+  try { await api('PUT', '/api/packages/' + p.id, body); toast(`✓ ${c.x.side === 'back' ? 'Adres' : 'Ön yüz'} eklendi: ${e.name || 'paket'}`, 3000); await refresh(); openTab('paket'); } catch (er) { toast(er.message); }
+  nextShot();
+};
+async function geo(addr) { try { const g = await api('GET', '/api/geo?q=' + encodeURIComponent(addr)); return g && g.lat != null ? g : null; } catch (e) { return null; } }
+
+function confirmShot(c) {
+  window._cs = c;
+  const x = c.x;
+  const owners = S.couriers.map((k) => ({ v: 'c' + k.id, l: k.id === ME ? 'Ben' : first(k.id), col: k.color }));
+  pools().forEach((pl) => owners.push({ v: 'p' + pl.id, l: '📥 ' + pl.name, col: POOLC }));
+  window._own = 'c' + ME;
+  const row = (ic, k, v) => v ? `<div class="kv"><span>${ic}</span><span class="mut">${k}</span><b>${esc(v)}</b></div>` : '';
+  openModal(`<div class="hd"><h2>📦 Paket</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
+    <div class="row" style="gap:6px;margin-bottom:8px">${c.imgs.filter(Boolean).map((im) => `<img src="${esc(im)}" style="height:96px;border-radius:12px;background:#000" onclick="fullImg(this.src)">`).join('')}
+      <div class="grow small">${x.side === 'both' ? '✅ Ön + arka yüz tamam' : x.side === 'front' ? '🟡 Ön yüz — arka yüzü (adres) sonra yükleyebilirsin' : x.side === 'back' ? '🟡 Arka yüz — ön yüzü (isim/ödeme) sonra yükleyebilirsin' : '❔ Fiyuu ekranı tanınmadı, elle doldur'}</div></div>
+    <div class="kvs">${row('👤', 'Müşteri', x.name)}${row('📱', 'Platform', x.platform)}${row('🍔', 'Restoran', x.restaurant)}${row('🕐', 'Saat', x.otime)}${row('💳', 'Ödeme', x.pay)}${row('🧾', 'Tutar', x.amount && x.amount + ' ₺')}${row('💰', 'Kazanç', x.earn && x.earn + ' ₺')}${row('📍', 'Adres', x.address)}</div>
+    <details style="margin:6px 0"><summary class="small mut">✏️ Düzelt</summary>
+      <label>Müşteri</label><input id="csName" value="${esc(x.name)}"><label>Adres</label><textarea id="csAdr">${esc(x.address)}</textarea>
+      <div class="row"><div class="grow"><label>Saat</label><input id="csTime" value="${esc(x.otime)}"></div><div class="grow"><label>Tutar</label><input id="csAmt" value="${esc(x.amount)}"></div></div>
+      <label>Ödeme</label><input id="csPay" value="${esc(x.pay)}"></details>
+    <label>Paket kimin hesabına düştü?</label>
+    <div class="ownchips">${owners.map((o) => `<button class="oc ${o.v === window._own ? 'act' : ''}" style="--c:${esc(o.col)}" onclick="pickOwn('${o.v}',this)">${esc(o.l)}</button>`).join('')}</div>
+    <p class="small mut" id="ownHint">Paketi hesabın sahibi götürür. Ortak hesap seçilirse sistem en uygun kişiye atar.</p>
+    <button class="big p" id="csSave" onclick="saveShot()">📦 Paketi ekle</button>`);
+}
+window.pickOwn = (v, el) => { window._own = v; document.querySelectorAll('.oc').forEach((b) => b.classList.remove('act')); el.classList.add('act');
+  $('#ownHint').textContent = v[0] === 'p' ? '📥 Ortak hesap: sistem paketi en uygun kişiye otomatik atayacak.' : (+v.slice(1) === ME ? 'Paketi sen götüreceksin.' : first(+v.slice(1)) + ' götürecek, ona bildirim gider.'); };
+window.saveShot = async () => {
+  const c = window._cs; const x = { ...c.x };
+  const g = (id) => $(id) ? $(id).value.trim() : null;
+  if (g('#csName') !== null) { x.name = g('#csName'); x.address = g('#csAdr'); x.otime = g('#csTime'); x.amount = g('#csAmt'); x.pay = g('#csPay'); }
+  x.fpF = fpF(x); x.fpB = fpB(x);
+  if (findDup(x)) { closeModal(); shotQueue.unshift({ x, imgs: c.imgs }); return nextShot(); }
+  const btn = $('#csSave'); btn.disabled = true; btn.textContent = '📍 Adres haritada bulunuyor…';
+  const body = { by: ME, customer: x.name, address: x.address, phone: x.phone, note: noteOf(x), photo: c.imgs[0] || undefined, photo2: c.imgs[1] || undefined };
+  if (window._own[0] === 'p') body.pool = +window._own.slice(1); else { body.owner = +window._own.slice(1); body.carrier = body.owner; }
+  if (x.address) { const gg = await geo(x.address); if (gg) { body.lat = gg.lat; body.lng = gg.lng; x.geoKey = gg.key; x.geoLevel = gg.level; } }
+  body.extra = x;
+  try {
+    const r = await api('POST', '/api/packages', body);
+    closeModal();
+    toast(body.pool ? `📥 ${poolName(body.pool)} paketi → ${first(r.carrier)}'a atandı` : (body.lat ? '📦 Eklendi, haritada 🏠' : '📦 Eklendi (adres haritada bulunamadı — haritadan işaretle)'), 3500);
+    await refresh(); openTab('paket');
+  } catch (er) { btn.disabled = false; btn.textContent = '📦 Paketi ekle'; toast(er.message); }
+  nextShot();
+};
+
 function parseOrder(text) {
   const lines = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
   const out = { customer: '', address: '', phone: '', note: '', lines };

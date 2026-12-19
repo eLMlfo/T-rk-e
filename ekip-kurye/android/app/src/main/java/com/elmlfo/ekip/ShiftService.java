@@ -139,7 +139,7 @@ public class ShiftService extends Service implements LocationListener {
                 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
         try {
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10000, 15, this, thread.getLooper());
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 4000, 8, this, thread.getLooper()); // haritada akıcı hareket için sık
         } catch (Exception ignored) {
         }
         try {
@@ -157,7 +157,7 @@ public class ShiftService extends Service implements LocationListener {
                 && l.getTime() - lastLoc.getTime() < 60000) return;
         lastLoc = l;
         long now = System.currentTimeMillis();
-        if (now - lastSent > 8000) sendLoc();
+        if (now - lastSent > 4500) sendLoc();
     }
 
     @Override public void onStatusChanged(String p, int s, Bundle b) {}

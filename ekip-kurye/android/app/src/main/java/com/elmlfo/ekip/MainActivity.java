@@ -173,6 +173,10 @@ public class MainActivity extends Activity {
                 else pendingShare = u;
             }
         }
+        if (Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())) {
+            java.util.ArrayList<Uri> us = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (us != null && !us.isEmpty()) { if (pageReady) readShots(us); else pendingShare = us.get(0); }
+        }
         String tab = i.getStringExtra("tab");
         if (tab != null) {
             if (pageReady) js("window.openTab && openTab(" + JSONObject.quote(tab) + ")");
@@ -266,8 +270,12 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_PICK) {
-            if (res == RESULT_OK && data != null && data.getData() != null) readShot(data.getData());
-            else js("window.onShot && onShot({cancel:true})");
+            java.util.ArrayList<Uri> us = new java.util.ArrayList<>();
+            if (res == RESULT_OK && data != null) {
+                if (data.getClipData() != null) for (int k = 0; k < data.getClipData().getItemCount() && k < 6; k++) us.add(data.getClipData().getItemAt(k).getUri());
+                else if (data.getData() != null) us.add(data.getData());
+            }
+            if (!us.isEmpty()) readShots(us);
         }
     }
 
@@ -295,21 +303,38 @@ public class MainActivity extends Activity {
     }
 
     private void readShot(final Uri u) {
-        js("window.onShotStart && onShotStart()");
+        java.util.ArrayList<Uri> l = new java.util.ArrayList<>();
+        l.add(u);
+        readShots(l);
+    }
+
+    /** Seçilen tüm ekran görüntülerini sırayla oku, sonuçları birlikte arayüze ver */
+    private void readShots(final java.util.List<Uri> us) {
+        js("window.onShotStart && onShotStart(" + us.size() + ")");
         new Thread(() -> {
-            try {
-                final Bitmap ocrBmp = loadScaled(u, 2000);
-                Bitmap small = loadScaled(u, 1280);
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                small.compress(Bitmap.CompressFormat.JPEG, 62, bo);
-                final String img = "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
-                TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-                rec.process(InputImage.fromBitmap(ocrBmp, 0))
-                        .addOnSuccessListener(t -> sendShot(t.getText(), img, null))
-                        .addOnFailureListener(e -> sendShot("", img, "Yazı okunamadı, elle doldurabilirsin"));
-            } catch (Exception e) {
-                sendShot("", null, "Resim açılamadı: " + e.getMessage());
+            org.json.JSONArray out = new org.json.JSONArray();
+            TextRecognizer rec = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            for (Uri u : us) {
+                JSONObject o = new JSONObject();
+                try {
+                    Bitmap ocrBmp = loadScaled(u, 2000);
+                    Bitmap small = loadScaled(u, 1280);
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    small.compress(Bitmap.CompressFormat.JPEG, 62, bo);
+                    o.put("image", "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                    try {
+                        com.google.mlkit.vision.text.Text t = com.google.android.gms.tasks.Tasks.await(rec.process(InputImage.fromBitmap(ocrBmp, 0)));
+                        o.put("text", t.getText());
+                    } catch (Exception e) {
+                        o.put("text", "");
+                        o.put("error", "Yazı okunamadı, elle doldurabilirsin");
+                    }
+                } catch (Exception e) {
+                    try { o.put("error", "Resim açılamadı: " + e.getMessage()); } catch (Exception ignored) {}
+                }
+                out.put(o);
             }
+            js("window.onShots && onShots(" + out + ")");
         }).start();
     }
 
@@ -401,6 +426,7 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.setType("image/*");
                 i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); // ön + arka yüz birlikte
                 try {
                     startActivityForResult(Intent.createChooser(i, "Sipariş ekran görüntüsünü seç"), REQ_PICK);
                 } catch (ActivityNotFoundException e) {
