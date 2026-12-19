@@ -36,6 +36,8 @@ async function init(env) {
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN pool INTEGER').run(); } catch (e) { /* zaten var */ }
+  try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat TEXT').run(); } catch (e) { /* zaten var */ }
+  try { await env.DB.prepare('ALTER TABLE couriers ADD COLUMN stat_at INTEGER').run(); } catch (e) { /* zaten var */ }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, from_id INTEGER, to_id INTEGER, kind TEXT, text TEXT, ref INTEGER, created INTEGER)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pools (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, name TEXT, members TEXT, idx INTEGER, created INTEGER)').run();
   ready = true;
@@ -204,7 +206,7 @@ async function route(req, env, url, p) {
     if (Math.random() < 0.05) await cleanup(env, T);
     const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
     const [c, pk, q, ev] = await env.DB.batch([
-      env.DB.prepare('SELECT id,name,phone,color,lat,lng,acc,speed,loc_at,active FROM couriers WHERE team=? ORDER BY id').bind(T),
+      env.DB.prepare('SELECT id,name,phone,color,lat,lng,acc,speed,loc_at,active,stat,stat_at FROM couriers WHERE team=? ORDER BY id').bind(T),
       env.DB.prepare(`SELECT * FROM packages WHERE team=? AND (state!='teslim' OR updated > ?) ORDER BY id DESC`).bind(T, now - 12 * HOUR),
       env.DB.prepare(`SELECT * FROM queue WHERE team=? AND (state='bekliyor' OR done_at > ?) ORDER BY id`).bind(T, now - 2 * HOUR),
       since
@@ -329,6 +331,15 @@ async function route(req, env, url, p) {
     const cur = await env.DB.prepare('SELECT photo FROM packages WHERE id=? AND team=?').bind(+mm[1], T).first();
     if (cur && cur.photo) await env.FOTO.delete(cur.photo);
     await env.DB.prepare('DELETE FROM packages WHERE id=? AND team=?').bind(+mm[1], T).run();
+    return json({ ok: true });
+  }
+
+  // Tek tuş durum
+  mm = p.match(/^\/api\/couriers\/(\d+)\/stat$/);
+  if (mm && m === 'PUT') {
+    const id = +mm[1], st = clean(body.stat, 60);
+    await env.DB.prepare('UPDATE couriers SET stat=?, stat_at=? WHERE id=? AND team=?').bind(st || null, st ? now : null, id, T).run();
+    if (st) await event(env, T, 'status', id, null, `${await nameOf(env, T, id)}: ${st}`);
     return json({ ok: true });
   }
 

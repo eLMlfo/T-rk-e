@@ -232,6 +232,7 @@ public class ShiftService extends Service implements LocationListener {
         if (target != 0 && target != me) return;
         boolean alarm = "queue".equals(type) && avm;
         if ("queue".equals(type) && !avm) return; // sıra isteği sadece AVM telefonunda öter
+        if ("status".equals(type)) return; // durumlar bildirim yağdırmasın, uygulamada görünür
         Intent open = new Intent(this, MainActivity.class);
         boolean chat = "chat".equals(type) || "code".equals(type) || "code_req".equals(type);
         open.putExtra("tab", "queue".equals(type) ? "sira" : chat ? "sohbet" : "paket");

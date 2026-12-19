@@ -30,6 +30,11 @@ header .who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .who small{color:var(--mut);display:block;font-size:11px}
 .dot{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none;font-size:13px}
 #shiftBtn{min-width:104px}
+#statBtn{font-size:20px;padding:9px 12px;background:#3a2f12}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sgrid button{padding:14px 8px;font-size:15px;text-align:left;border-radius:14px}
+.sgrid button.cur{outline:2px solid var(--acc)}
+.stl{display:inline-block;background:#13284a;color:#9cc4ff;border-radius:10px;padding:2px 8px;font-size:12px;font-weight:700;margin-top:3px}
 #shiftBtn.on{background:var(--ok);color:#fff}
 #upd{background:linear-gradient(90deg,#3A8DFF,#6C5CE7);padding:10px 12px;display:flex;gap:10px;align-items:center}
 #upd span{flex:1;font-weight:600}
@@ -137,6 +142,7 @@ h3{font-size:15px;margin:14px 0 8px;color:var(--mut);text-transform:uppercase;le
   <div id="upd" class="hide"><span id="updTxt">Yeni sürüm var</span><button class="sm" id="updBtn">Güncelle</button></div>
   <header id="hdr" class="hide">
     <div class="who" id="whoBtn"><span class="dot" id="meDot">?</span><div class="grow"><b id="meName">Seç</b><small id="meSub">Ben kimim? (değiştir)</small></div></div>
+    <button id="statBtn" title="Durum">⚡</button>
     <button id="shiftBtn">Mesai kapalı</button>
   </header>
   <main id="main">
@@ -221,6 +227,25 @@ function ago(t) {
 }
 const hhmm = (t) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
+const STAT_TTL = 2 * 3600e3;
+const statOf = (c) => (c && c.stat && c.stat_at && S.now - c.stat_at < STAT_TTL ? c.stat : '');
+const STATS = ["🏬 AVM'deyim", '🛵 Yoldayım', "⏱️ 5 dk'ya oradayım", "⏱️ 10 dk'ya oradayım", '🍽️ Moladayım', '⛽ Benzin alıyorum', '🔧 Motor arızası', '🏠 Mesai bitti'];
+function statSheet() {
+  const cur = statOf(C(ME));
+  openModal(`<div class="hd"><h2>⚡ Durumun</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+    <p class="mut small">Dokun, ekip hemen görsün. 2 saat sonra kendiliğinden kalkar.</p>
+    <div class="sgrid">${STATS.map((t, i) => `<button class="${t === cur ? 'cur' : ''}" onclick="setStat(${i})">${esc(t)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input id="statIn" placeholder="Kendin yaz…" maxlength="60"><button class="p" onclick="setStat(-1)">Gönder</button></div>
+    ${cur ? `<button class="big ghost" style="margin-top:10px" onclick="setStat(-2)">Durumu kaldır</button>` : ''}`);
+}
+window.setStat = async (i) => {
+  const t = i >= 0 ? STATS[i] : i === -1 ? ($('#statIn').value || '').trim() : '';
+  if (i === -1 && !t) return toast('Bir şey yaz');
+  closeModal();
+  try { await api('PUT', `/api/couriers/${ME}/stat`, { stat: t }); toast(t ? 'Ekibe gitti: ' + t : 'Durum kaldırıldı'); if (NATIVE) Android.vibrate(); refresh(); } catch (e) { toast(e.message); }
+};
+$('#statBtn').onclick = statSheet;
+
 function status(c) {
   const mine = S.packages.filter((p) => p.carrier_id === c.id && p.state !== 'teslim');
   const other = mine.find((p) => (p.owner_id && p.owner_id !== c.id) || p.pool);
@@ -230,6 +255,7 @@ function status(c) {
   else if (mine.length) txt = mine.length + ' paket götürüyor';
   else if (c.active) txt = 'Boşta';
   else txt = 'Mesai kapalı';
+  if (statOf(c)) txt = statOf(c) + ' · ' + txt;
   const q = S.queue.find((x) => x.courier_id === c.id && x.state === 'bekliyor');
   if (q) txt += ' · sıra bekliyor';
   return { txt, live, other, count: mine.length };
@@ -321,6 +347,7 @@ function onEvent(e) {
   if (e.target_id && e.target_id !== ME) return;
   if (e.type === 'queue' && !AVM) return;
   if ((e.type === 'chat' || e.type === 'code' || e.type === 'code_req') && tab === 'sohbet') { if (NATIVE) Android.vibrate(); return; }
+  if (e.type === 'status') { toast('⚡ ' + e.text, 3500); return; }
   toast(e.text, 4500);
   if (NATIVE) Android.vibrate();
   if (e.type === 'queue' && AVM) beep();
@@ -595,6 +622,7 @@ function personSheet(id) {
   openModal(`<div class="hd"><span></span><button class="sm ghost" onclick="closeModal()" style="margin-left:auto">✕</button></div>
     <div style="text-align:center;margin-top:-6px">${av(c, 76)}<h2 style="margin:10px 0 2px">${esc(c.name)}</h2>
       <div class="${st.other ? 'warn' : 'mut'}">${esc(st.txt)}</div>
+      ${statOf(c) ? `<div class="small mut">⚡ ${ago(c.stat_at)} yazdı</div>` : ''}
       <div class="small mut">${c.loc_at ? (st.live ? '🟢 Canlı · ' : '⚪ Son konum ') + ago(c.loc_at) : 'Henüz konum paylaşmadı'}</div></div>
     ${me ? '' : `<label style="text-align:center;margin-top:18px">📦 ${esc(iyelik(c.name))} paketlerini aldın mı? Kaç tane?</label>
       <div class="row">${[1, 2, 3].map((n) => `<button class="p grow nbtn" onclick="takePkgs(${id},${n})">${n}</button>`).join('')}</div>`}
