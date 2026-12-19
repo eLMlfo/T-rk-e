@@ -233,12 +233,13 @@ public class ShiftService extends Service implements LocationListener {
         boolean alarm = "queue".equals(type) && avm;
         if ("queue".equals(type) && !avm) return; // sıra isteği sadece AVM telefonunda öter
         Intent open = new Intent(this, MainActivity.class);
-        open.putExtra("tab", "queue".equals(type) ? "sira" : "paket");
+        boolean chat = "chat".equals(type) || "code".equals(type) || "code_req".equals(type);
+        open.putExtra("tab", "queue".equals(type) ? "sira" : chat ? "sohbet" : "paket");
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, notifId, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, alarm ? CH_ALARM : CH_MSG)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(alarm ? "🔔 SIRA İSTEĞİ" : "Ekip Kurye")
+                .setContentTitle(alarm ? "🔔 SIRA İSTEĞİ" : "code_req".equals(type) ? "🔑 KOD İSTENİYOR" : "Ekip Kurye")
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true)

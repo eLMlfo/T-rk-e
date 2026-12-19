@@ -36,6 +36,7 @@ async function init(env) {
   await env.DB.batch(SCHEMA.map((q) => env.DB.prepare(q)));
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN grp TEXT').run(); } catch (e) { /* zaten var */ }
   try { await env.DB.prepare('ALTER TABLE packages ADD COLUMN pool INTEGER').run(); } catch (e) { /* zaten var */ }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, from_id INTEGER, to_id INTEGER, kind TEXT, text TEXT, ref INTEGER, created INTEGER)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pools (id INTEGER PRIMARY KEY AUTOINCREMENT, team TEXT, name TEXT, members TEXT, idx INTEGER, created INTEGER)').run();
   ready = true;
 }
@@ -116,6 +117,8 @@ async function cleanup(env, team) {
     env.DB.prepare(`DELETE FROM packages WHERE team=? AND created < ?`).bind(team, now - 48 * HOUR),
     env.DB.prepare(`DELETE FROM queue WHERE team=? AND created < ?`).bind(team, now - 12 * HOUR),
     env.DB.prepare(`DELETE FROM events WHERE team=? AND created < ?`).bind(team, now - 48 * HOUR),
+    env.DB.prepare(`DELETE FROM messages WHERE team=? AND created < ?`).bind(team, now - 48 * HOUR),
+    env.DB.prepare(`UPDATE messages SET text='••••' WHERE team=? AND kind='code' AND created < ?`).bind(team, now - 10 * 60e3),
   ]);
 }
 
@@ -209,7 +212,10 @@ async function route(req, env, url, p) {
         : env.DB.prepare('SELECT * FROM events WHERE team=? ORDER BY id DESC LIMIT 1').bind(T),
     ]);
     const pools = (await env.DB.prepare('SELECT * FROM pools WHERE team=? ORDER BY id').bind(T).all()).results;
-    return json({ team, now, pools, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
+    const me = parseInt(url.searchParams.get('me') || '0', 10) || 0;
+    const msgs = me ? (await env.DB.prepare('SELECT * FROM messages WHERE team=? AND created>? AND (to_id IS NULL OR to_id=? OR from_id=?) ORDER BY id DESC LIMIT 150').bind(T, now - 36 * HOUR, me, me).all()).results.reverse() : [];
+    for (const x of msgs) if (x.kind === 'code' && now - x.created > 10 * 60e3) x.text = '••••';
+    return json({ team, now, pools, messages: msgs, couriers: c.results, packages: pk.results, queue: q.results, events: since ? ev.results : [], last: ev.results.length ? ev.results[ev.results.length - 1].id : since });
   }
 
   // Bildirimler (telefondaki arka plan servisi okur)
@@ -324,6 +330,22 @@ async function route(req, env, url, p) {
     if (cur && cur.photo) await env.FOTO.delete(cur.photo);
     await env.DB.prepare('DELETE FROM packages WHERE id=? AND team=?').bind(+mm[1], T).run();
     return json({ ok: true });
+  }
+
+  // Sohbet + kod isteme
+  if (p === '/api/messages' && m === 'POST') {
+    const from = +body.from;
+    if (!from) return err('Kurye seçilmedi');
+    const to = +body.to || null;
+    const kind = ['msg', 'code_req', 'code'].includes(body.kind) ? body.kind : 'msg';
+    const text = clean(body.text, kind === 'code' ? 12 : 500);
+    if (!text) return err('Boş mesaj');
+    const r = await env.DB.prepare('INSERT INTO messages (team,from_id,to_id,kind,text,ref,created) VALUES (?,?,?,?,?,?,?)')
+      .bind(T, from, to, kind, text, +body.ref || null, now).run();
+    const fn = await nameOf(env, T, from);
+    const note = kind === 'code_req' ? `🔑 ${fn} kod istiyor: ${text}` : kind === 'code' ? `🔑 ${fn} kodu gönderdi` : `💬 ${fn}${to ? '' : ' (ekip)'}: ${text}`;
+    await event(env, T, kind === 'msg' ? 'chat' : kind, from, to, note.slice(0, 160));
+    return json({ id: r.meta.last_row_id });
   }
 
   // Ortak hesaplar

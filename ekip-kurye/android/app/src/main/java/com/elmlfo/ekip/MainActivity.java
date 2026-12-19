@@ -432,6 +432,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void copy(String text) {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("kod", text));
+        }
+
+        @JavascriptInterface
         public void vibrate() {
             ShiftService.buzz(MainActivity.this, 300);
         }
