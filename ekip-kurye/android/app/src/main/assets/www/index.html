@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ekip Kurye</title>
 <link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
 <style>
 /* Canlı, açık tema: güneş altında bile okunur */
 :root{--bg:#F3F5FB;--card:#FFFFFF;--card2:#EEF1F8;--line:#E2E7F1;--tx:#18202F;--mut:#6B7690;--acc:#FF5B2E;--acc2:#FF8A3D;--ok:#12B76A;--warn:#F59E0B;--blue:#2F6BFF;--pur:#7A5AF8;--pink:#EE46BC;--red:#F04438;
@@ -276,6 +277,8 @@ html.dark .bk,html.dark .warn{color:#FBBF24!important}
 <div id="modal" class="modal hide"><div class="sheet" id="sheet"></div></div>
 
 <script src="lib/leaflet.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/leaflet-maplibre-gl.js"></script>
 <script>
 'use strict';
 const SERVER = 'https://ekip-kurye.oneopen773.workers.dev';
@@ -556,7 +559,7 @@ function initMap() {
   if (map) { map.invalidateSize(); return; }
   if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
   map = L.map('map', { zoomControl: false, attributionControl: true }).setView([36.786, 31.443], 13);
-  // Harita katmanları: sokak (Esri), uydu (Esri), koyu (Esri) — anahtarsız
+  // Harita katmanları: sokak/koyu = OpenFreeMap vektör (net yazılar, anahtarsız); yoksa Esri. Uydu = Esri
   const AS = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
   const LAY = {
     sokak: [L.tileLayer(AS + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 19, attribution: '© Esri' })],
@@ -566,11 +569,25 @@ function initMap() {
     koyu: [L.tileLayer(AS + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16, attribution: '© Esri' }),
       L.tileLayer(AS + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16 })],
   };
+  const gl = (() => { try { const c = document.createElement('canvas'); return !!(window.maplibregl && L.maplibreGL && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } })();
+  if (gl) {
+    const OFM = 'https://tiles.openfreemap.org/styles/';
+    const vec = (st) => L.maplibreGL({ style: OFM + st, attribution: '© OpenFreeMap © OpenStreetMap', interactive: false });
+    LAY.esri = LAY.sokak; LAY.esriKoyu = LAY.koyu;
+    LAY.sokak = [vec('liberty')]; LAY.koyu = [vec('dark')];
+    // Vektör harita yüklenemezse (internet/servis sorunu) Esri'ye dön
+    [['sokak', 'esri'], ['koyu', 'esriKoyu']].forEach(([k, fb]) => {
+      const lay = LAY[k][0]; lay.once('add', () => { try { const m = lay.getMaplibreMap(); let ok = false;
+        m.once('load', () => { ok = true; }); m.on('error', () => {});
+        setTimeout(() => { if (!ok && map.hasLayer(lay)) { LAY[k] = LAY[fb]; setLayer(k); toast('Harita yedek kaynaktan açıldı'); } }, 9000);
+      } catch (e) {} });
+    });
+  }
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
   let cur = null;
   window.setLayer = (k) => { if (cur) cur.forEach((l) => map.removeLayer(l)); cur = LAY[k] || LAY.sokak; cur.forEach((l) => l.addTo(map)); store.set('layer', k);
     const b = $('#layBtn'); if (b) b.textContent = k === 'uydu' ? '🗺️ Sokak' : '🛰️ Uydu'; };
-  let errs = 0; LAY.sokak[0].on('tileerror', () => { if (++errs === 6 && map.hasLayer(LAY.sokak[0])) { map.removeLayer(LAY.sokak[0]); osm.addTo(map); } });
+  let errs = 0; (LAY.esri || LAY.sokak)[0].on('tileerror', () => { const e0 = (LAY.esri || LAY.sokak)[0]; if (++errs === 6 && map.hasLayer(e0)) { map.removeLayer(e0); osm.addTo(map); } });
   setLayer(store.get('layer', DARK ? 'koyu' : 'sokak'));
   const lb = document.createElement('button'); lb.id = 'layBtn'; lb.className = 'mapbtn'; lb.style.top = '62px';
   lb.textContent = store.get('layer') === 'uydu' ? '🗺️ Sokak' : '🛰️ Uydu';

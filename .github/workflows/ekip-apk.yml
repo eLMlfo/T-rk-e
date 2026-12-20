@@ -33,6 +33,10 @@ jobs:
           curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/leaflet.css -o $D/leaflet.css
           for i in marker-icon.png marker-icon-2x.png marker-shadow.png layers.png layers-2x.png; do
             curl -fsSL https://unpkg.com/leaflet@1.9.4/dist/images/$i -o $D/images/$i; done
+          # Vektör harita (OpenFreeMap) için MapLibre + Leaflet köprüsü
+          curl -fsSL https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js -o $D/maplibre-gl.js
+          curl -fsSL https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css -o $D/maplibre-gl.css
+          curl -fsSL https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js -o $D/leaflet-maplibre-gl.js
       - name: İmza anahtarını al (hep aynı anahtar → güncelleme eskisinin üstüne kurulur)
         run: |
           # Anahtar depoda değil; özel sunucuda. Sunucu sadece bu deponun "ekip" dalının derlemesine verir (GitHub OIDC).
