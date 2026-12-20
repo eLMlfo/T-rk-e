@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private boolean pageReady;
     private android.widget.FrameLayout rootBox;
     private String pendingTab;
+    private String pendingText;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -129,6 +130,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                if (pendingText != null) {
+                    final String t = pendingText;
+                    pendingText = null;
+                    ui.postDelayed(() -> js("window.onSharedText && onSharedText(" + JSONObject.quote(t) + ")"), 1500);
+                }
                 if (pendingTab != null) {
                     final String t = pendingTab;
                     pendingTab = null;
@@ -166,6 +172,13 @@ public class MainActivity extends Activity {
 
     private void handleIntent(Intent i) {
         if (i == null) return;
+        if (Intent.ACTION_SEND.equals(i.getAction()) && i.getStringExtra(Intent.EXTRA_TEXT) != null && i.getParcelableExtra(Intent.EXTRA_STREAM) == null) {
+            // Google Haritalar'dan paylaşılan konum linki
+            final String t = i.getStringExtra(Intent.EXTRA_TEXT);
+            if (pageReady) js("window.onSharedText && onSharedText(" + JSONObject.quote(t) + ")");
+            else pendingText = t;
+            return;
+        }
         if (Intent.ACTION_SEND.equals(i.getAction())) {
             Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
             if (u != null) {

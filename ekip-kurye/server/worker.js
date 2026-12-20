@@ -102,37 +102,69 @@ function geoParts(addr) {
   let a = String(addr || '').replace(/\s+/g, ' ');
   a = a.replace(/\b(kat|daire|apt\.?\s*no|apt|blok|şirket|d)\s*[:.]?\s*[\w./-]*/gi, ' ').replace(/\s+/g, ' ').trim();
   const no = (String(addr).match(/\bno\s*[:.]?\s*(\d+[a-z]?)/i) || [])[1] || '';
-  const st = (a.match(/(\d+\s*\.?\s*(sokak|sk|sok|cadde|cad|cd|bulvar|blv)\.?)|([a-zçğıöşüA-ZÇĞİÖŞÜ]+\s+(caddesi|cad\.?|cd\.?|sokağı|sokak|sk\.?|bulvarı|blv\.?))/i) || [])[0] || '';
+  const sm = a.match(/(\d+\s*\.?\s*(sokak|sk|sok|cadde|cad|cd|bulvar|blv)\.?)|([a-zçğıöşüA-ZÇĞİÖŞÜ]+\s+(caddesi|cad\.?|cd\.?|sokağı|sokak|sk\.?|bulvarı|blv\.?))/i);
+  const st = sm ? sm[0] : '';
   const street = st.replace(/\bsk\b\.?|\bsok\b\.?/i, 'Sokak').replace(/\bcd\b\.?|\bcad\b\.?/i, 'Caddesi').replace(/\bblv\b\.?/i, 'Bulvarı').replace(/(\d+)\s*\.?\s*Sokak/i, '$1. Sokak').trim();
   let mah = (a.match(/([a-zçğıöşüA-ZÇĞİÖŞÜ]+(\s+[a-zçğıöşüA-ZÇĞİÖŞÜ]+)?)\s+(mahallesi|mah\.?|mh\.?)/i) || [])[1] || '';
-  if (!mah) mah = (a.match(/^([a-zçğıöşüA-ZÇĞİÖŞÜ]+(\s+[a-zçğıöşüA-ZÇĞİÖŞÜ]+)?)\s+(antalya|manavgat)/i) || [])[1] || '';
+  if (!mah && sm && sm.index > 0) { // "Yukarı Hisar Şelale Cd." / "Kavaklı Antalya 6531. Sokak" → sokaktan önceki kelimeler mahalledir
+    const pre = a.slice(0, sm.index).replace(/\b(antalya|manavgat|türkiye)\b/gi, ' ').replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (pre && pre.split(' ').length <= 3) mah = pre;
+  }
   return { street, no, mah: mah.replace(/\b(antalya|manavgat)\b/gi, '').trim() };
+}
+// Sonucun gerçekten o mahallede olduğunu doğrula (yanlış yere işaret koymamak için)
+function inMah(d, mah) {
+  if (!mah) return true;
+  const hay = geoNorm(JSON.stringify(d.address || {}) + ' ' + (d.display_name || '')).replace(/\s/g, '');
+  const m = geoNorm(mah).replace(/\s/g, '');
+  return hay.includes(m) || hay.includes(m.replace(/ı/g, 'i'));
 }
 async function geocode(env, addr) {
   const p = geoParts(addr);
   const key = geoNorm([p.mah, p.street, p.no].join(' ')) || geoNorm(addr).slice(0, 80);
   const fix = await env.FOTO.get('geo:fix:' + key, 'json');
-  if (fix) return { ...fix, level: 'düzeltilmiş', key };
+  if (fix) return { ...fix, level: 'kesin', key };
   const cached = await env.FOTO.get('geo:' + key, 'json');
   if (cached) return { ...cached, key };
-  const base = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&viewbox=31.20,36.95,31.70,36.62&bounded=1&accept-language=tr';
+  const base = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=3&countrycodes=tr&viewbox=31.20,36.95,31.70,36.62&bounded=1&accept-language=tr';
   const tries = [];
-  if (p.street && p.no) tries.push(['tam', `&street=${encodeURIComponent(p.no + ' ' + p.street)}&city=Manavgat&state=Antalya`]);
-  if (p.street && p.mah) tries.push(['sokak', `&q=${encodeURIComponent(p.street + ', ' + p.mah + ', Manavgat')}`]);
-  if (p.street) tries.push(['sokak', `&street=${encodeURIComponent(p.street)}&city=Manavgat&state=Antalya`]);
-  if (p.mah) tries.push(['mahalle', `&q=${encodeURIComponent(p.mah + ', Manavgat, Antalya')}`]);
-  for (const [level, qs] of tries) {
+  if (p.street && p.mah) tries.push(['sokak', `&q=${encodeURIComponent((p.no ? p.no + ' ' : '') + p.street + ', ' + p.mah + ', Manavgat')}`, true]);
+  if (p.street && p.mah) tries.push(['sokak', `&q=${encodeURIComponent(p.street + ', ' + p.mah + ', Manavgat')}`, true]);
+  if (p.street && !p.mah) tries.push(['sokak', `&street=${encodeURIComponent((p.no ? p.no + ' ' : '') + p.street)}&city=Manavgat&state=Antalya`, false]);
+  if (p.mah) tries.push(['mahalle', `&q=${encodeURIComponent(p.mah + ', Manavgat, Antalya')}`, true]);
+  for (const [level, qs, check] of tries) {
     try {
       const r = await fetch(base + qs, { headers: { 'User-Agent': 'EkipKurye/1.0 (github.com/eLMlfo/T-rk-e)' } });
-      const d = await r.json();
-      if (d && d[0]) {
-        const out = { lat: +d[0].lat, lng: +d[0].lon, level };
+      const list = await r.json();
+      const d = (list || []).find((x) => !check || inMah(x, p.mah));
+      if (d) {
+        const out = { lat: +d.lat, lng: +d.lon, level };
         await env.FOTO.put('geo:' + key, JSON.stringify(out), { expirationTtl: 30 * 86400 });
         return { ...out, key };
       }
     } catch (e) {}
   }
   return { lat: null, lng: null, level: 'bulunamadı', key };
+}
+// Google Haritalar paylaşım linkinden kesin konum (Fiyuu → Haritada Aç → Paylaş)
+async function resolveMapLink(u) {
+  const pick = (s) => {
+    s = decodeURIComponent(String(s || ''));
+    let m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || s.match(/[?&](?:q|ll|query|destination|daddr|center)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/) || s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/\b(3[5-8]\.\d{4,}),\s*(3[0-3]\.\d{4,})\b/);
+    return m ? { lat: +m[1], lng: +m[2] } : null;
+  };
+  let url = String(u || '').trim();
+  let got = pick(url);
+  for (let i = 0; i < 6 && !got; i++) {
+    if (!/^https:\/\/([\w-]+\.)*(google\.[a-z.]+|goo\.gl|app\.goo\.gl)\//i.test(url)) break;
+    const r = await fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const loc = r.headers.get('location');
+    if (loc) { url = new URL(loc, url).toString(); got = pick(url); continue; }
+    const html = (await r.text()).slice(0, 200000);
+    got = pick(html);
+    break;
+  }
+  return got;
 }
 
 function newCode() {
@@ -421,6 +453,11 @@ async function route(req, env, url, p) {
     return json({ ok: true });
   }
 
+  // Paylaşılan harita linkinden kesin konum
+  if (p === '/api/resolve' && m === 'GET') {
+    const g = await resolveMapLink(clean(url.searchParams.get('u'), 1000)).catch(() => null);
+    return json(g || { lat: null, lng: null });
+  }
   // Adres → konum
   if (p === '/api/geo' && m === 'GET') {
     return json(await geocode(env, clean(url.searchParams.get('q'), 300)));

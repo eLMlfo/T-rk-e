@@ -163,7 +163,7 @@ html.dark header{background:linear-gradient(120deg,#C2410C,#EA580C 55%,#F59E0B)}
 html.dark #shiftBtn{background:var(--card);color:var(--mut)}html.dark #shiftBtn.on{color:#4ADE80}
 html.dark #sosBtn{background:var(--card)}
 html.dark .sheet::before{background:#3a4455}
-html.dark .leaflet-tile-pane{filter:brightness(.75) invert(1) contrast(.9) hue-rotate(180deg) saturate(.6)}
+
 html.dark .mapbtn{background:var(--card)}
 html.dark .pill.alindi,html.dark .tag{color:#FBBF24}html.dark .pill.teslim{color:#4ADE80}
 html.dark .bk,html.dark .warn{color:#FBBF24!important}
@@ -195,6 +195,16 @@ html.dark .bk,html.dark .warn{color:#FBBF24!important}
 .mapchip{position:absolute;z-index:500;left:50%;transform:translateX(-50%);bottom:28px;background:var(--card);color:var(--tx);box-shadow:0 3px 14px rgba(0,0,0,.25);border-radius:20px;padding:8px 12px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .mapchip button{padding:2px 8px;border-radius:10px;background:var(--soft);margin-left:4px}
 .mcd{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chkw{background:var(--bluebg);color:var(--blue);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;margin-bottom:8px}
+.fis{background:var(--card);border-radius:16px;padding:4px 10px;box-shadow:var(--sh)}
+.fi{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);flex:1;min-width:0}.fi:last-child{border:0}
+.fi>span{width:22px;font-size:17px;text-align:center}
+.fi small{display:block;font-size:11px;color:var(--mut);font-weight:700}
+.fi input,.fi textarea{border:0;background:transparent;padding:2px 0;font-weight:700;font-size:15px;min-height:0;border-radius:0}
+.fi input:focus,.fi textarea:focus{background:transparent;border-bottom:2px solid var(--acc)}
+.locw{display:flex;flex-direction:column;gap:4px;background:var(--warnbg);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.locw button{align-self:flex-start;margin-top:4px}
+.hs.ap{border-style:dashed;opacity:.85}
 .ib{width:40px;height:40px;padding:0;border-radius:50%;font-size:17px;flex:none;background:var(--soft)}
 .qbtn{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#FF9A5A,#FF5B2E 60%,#E8401A);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:19px;font-weight:900;box-shadow:0 14px 34px rgba(255,91,46,.45),inset 0 -6px 0 rgba(0,0,0,.08);position:relative;line-height:1.2;text-align:center}
 .qbtn i{font-style:normal;font-size:58px;line-height:1;display:block}
@@ -283,7 +293,7 @@ const store = {
 };
 let DARK = store.get('dark', false);
 function applyDark() { document.documentElement.classList.toggle('dark', DARK); if (NATIVE && Android.setDark) Android.setDark(DARK); }
-window.toggleDark = () => { DARK = !DARK; store.set('dark', DARK); applyDark(); if (tab === 'ekip') renderEkip(); };
+window.toggleDark = () => { DARK = !DARK; store.set('dark', DARK); applyDark(); if (tab === 'ekip') renderEkip(); if (window.setLayer && store.get('layer') !== 'uydu') setLayer(DARK ? 'koyu' : 'sokak'); };
 applyDark();
 let TEAM = store.get('team', null);      // ekip kodu
 let ME = store.get('me', 0);             // kurye id
@@ -546,12 +556,26 @@ function initMap() {
   if (map) { map.invalidateSize(); return; }
   if (!window.L) { $('#map').innerHTML = '<div class="empty">Harita yüklenemedi</div>'; return; }
   map = L.map('map', { zoomControl: false, attributionControl: true }).setView([36.786, 31.443], 13);
-  // Anahtarsız ücretsiz harita: OpenStreetMap; açılmazsa Esri'ye geçer
+  // Harita katmanları: sokak (Esri), uydu (Esri), koyu (Esri) — anahtarsız
+  const AS = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const LAY = {
+    sokak: [L.tileLayer(AS + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 19, attribution: '© Esri' })],
+    uydu: [L.tileLayer(AS + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: '© Esri' }),
+      L.tileLayer(AS + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }),
+      L.tileLayer(AS + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 })],
+    koyu: [L.tileLayer(AS + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16, attribution: '© Esri' }),
+      L.tileLayer(AS + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16 })],
+  };
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
-  const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri, © OpenStreetMap' });
-  let errs = 0;
-  osm.on('tileerror', () => { if (++errs === 4 && map.hasLayer(osm)) { map.removeLayer(osm); esri.addTo(map); } });
-  osm.addTo(map);
+  let cur = null;
+  window.setLayer = (k) => { if (cur) cur.forEach((l) => map.removeLayer(l)); cur = LAY[k] || LAY.sokak; cur.forEach((l) => l.addTo(map)); store.set('layer', k);
+    const b = $('#layBtn'); if (b) b.textContent = k === 'uydu' ? '🗺️ Sokak' : '🛰️ Uydu'; };
+  let errs = 0; LAY.sokak[0].on('tileerror', () => { if (++errs === 6 && map.hasLayer(LAY.sokak[0])) { map.removeLayer(LAY.sokak[0]); osm.addTo(map); } });
+  setLayer(store.get('layer', DARK ? 'koyu' : 'sokak'));
+  const lb = document.createElement('button'); lb.id = 'layBtn'; lb.className = 'mapbtn'; lb.style.top = '62px';
+  lb.textContent = store.get('layer') === 'uydu' ? '🗺️ Sokak' : '🛰️ Uydu';
+  lb.onclick = () => setLayer(store.get('layer') === 'uydu' ? (DARK ? 'koyu' : 'sokak') : 'uydu');
+  $('#map').appendChild(lb);
   L.control.zoom({ position: 'topleft' }).addTo(map);
   const mb = document.createElement('button'); mb.className = 'mapbtn'; mb.textContent = '📍 Ben';
   mb.onclick = () => { const c = C(ME); if (c && c.lat != null) map.setView([c.lat, c.lng], 16); else toast('Konumun yok — Mesai\'yi aç'); };
@@ -593,7 +617,8 @@ function renderMap() {
     if (p.state === 'teslim' || p.lat == null || p.carrier_id !== mapSel) continue;
     hseen[p.id] = 1;
     const car = C(p.carrier_id), col = car ? car.color : '#999', e = pex(p);
-    const html = `<div class="hs" style="--c:${esc(col)}"><i>🏠</i><b>${esc(ini(car ? car.name : '?'))}</b></div>`;
+    const approx = e.geoLevel === 'mahalle';
+    const html = `<div class="hs ${approx ? 'ap' : ''}" style="--c:${esc(col)}"><i>${approx ? '❔' : '🏠'}</i><b>${esc(ini(car ? car.name : '?'))}</b></div>`;
     const pop = `<b>🏠 ${esc(e.name || p.customer || 'Teslimat')}</b><br><span style="color:#666">${esc(p.address || '')}</span><br>🛵 ${esc(car ? car.name : '—')}${p.pool ? ' · 📥 ' + esc(poolName(p.pool)) : ''}${e.otime ? ' · 🕐 ' + esc(e.otime) : ''}<br>
       <a href="#" onclick="navTo(${p.id});return false">🧭 Yol tarifi</a> · <a href="#" onclick="openTab('paket');return false">📦 Karta git</a><br><small style="color:#888">Yanlış yerdeyse basılı tutup sürükle</small>`;
     const h = houses[p.id];
@@ -618,6 +643,22 @@ function glide(m, to) {
     m.setLatLng([from.lat + (to[0] - from.lat) * e, from.lng + (to[1] - from.lng) * e]); if (k < 1) m._raf = requestAnimationFrame(step); };
   m._raf = requestAnimationFrame(step);
 }
+// Fiyuu → Haritada Aç → Google Haritalar → Paylaş → Ekip Kurye
+window.onSharedText = async (t) => {
+  const u = (String(t || '').match(/https?:\/\/\S+/) || [])[0];
+  if (!u) return toast('Paylaşılan şeyde harita linki yok');
+  if (!TEAM || !ME) return toast('Önce ekibe gir');
+  toast('📍 Konum alınıyor…', 2000);
+  let g = null; try { g = await api('GET', '/api/resolve?u=' + encodeURIComponent(u)); } catch (e) {}
+  if (!g || g.lat == null) return toast('Bu linkten konum okunamadı — haritada elle işaretle', 4000);
+  await refresh(true);
+  const mine = S.packages.filter((p) => p.state !== 'teslim' && (p.carrier_id === ME || p.created_by === ME)).sort((a, b) => (a.lat == null ? 0 : 1) - (b.lat == null ? 0 : 1) || b.created - a.created);
+  if (!mine.length) return toast('Sende aktif paket yok');
+  window._sg = g;
+  openModal(`<div class="hd"><h2>📍 Kesin konum geldi</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+    <p class="small mut">Hangi paketin adresi?</p>
+    ${mine.map((p) => { const e = pex(p); return `<button class="big" style="margin-bottom:8px;text-align:left;background:var(--card)" onclick="closeModal();fixHouse(${p.id},window._sg.lat,window._sg.lng)"><b>${esc(e.name || p.customer || 'Paket')}</b> ${p.lat == null ? '<span class="tag">konum yok</span>' : e.geoLevel === 'mahalle' ? '<span class="tag">yaklaşık</span>' : ''}<div class="small mut">${esc(p.address || '')}</div></button>`; }).join('')}`);
+};
 window.placeHouse = (id) => {
   const pp = S.packages.find((x) => x.id === id); if (pp) mapSel = pp.carrier_id;
   openTab('harita');
@@ -626,9 +667,9 @@ window.placeHouse = (id) => {
 };
 async function fixHouse(id, lat, lng) {
   const p = S.packages.find((x) => x.id === id); if (!p) return;
-  const e = pex(p);
+  const e = pex(p); e.geoLevel = 'kesin';
   try {
-    await api('PUT', '/api/packages/' + id, { lat, lng, by: ME });
+    await api('PUT', '/api/packages/' + id, { lat, lng, by: ME, extra: e });
     if (e.geoKey) await api('PUT', '/api/geo', { key: e.geoKey, lat, lng });
     toast('📍 Konum düzeltildi — bu adres artık hep burada', 3000); refresh();
   } catch (er) { toast(er.message); }
@@ -754,7 +795,8 @@ function renderPaket() {
       ${inf && !own && inf.customer ? `<div class="small" style="margin:0 2px 8px">👤 ${esc(inf.customer)}</div>` : ''}
       ${inf && pex(inf).side === 'front' ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="shotNew()">🟡 Arka yüz (adres) eksik — yükle</button>` : ''}
       ${inf && pex(inf).side === 'back' ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="shotNew()">🟡 Ön yüz (isim/ödeme) eksik — yükle</button>` : ''}
-      ${inf && inf.lat == null ? `<button class="sm" style="background:var(--warnbg);margin-bottom:8px" onclick="placeHouse(${inf.id})">📍 Konum yok — haritada işaretle</button>` : ''}
+      ${inf && inf.lat == null ? `<div class="locw"><b>📍 Konum yok</b><span>Fiyuu'da <b>Haritada Aç → Paylaş → Ekip Kurye</b> yap, kesin konum gelsin</span><button class="sm" onclick="placeHouse(${inf.id})">Haritada elle işaretle</button></div>` : ''}
+      ${inf && inf.lat != null && pex(inf).geoLevel === 'mahalle' ? `<div class="locw"><b>⚠️ Yaklaşık konum (sadece mahalle)</b><span>Kesin konum için Fiyuu'da <b>Haritada Aç → Paylaş → Ekip Kurye</b></span><button class="sm" onclick="placeHouse(${inf.id})">Haritada düzelt</button></div>` : ''}
       ${inf && inf.note ? `<div class="small mut" style="margin:0 2px 8px">${/^[\w\sçğıöşüÇĞİÖŞÜ]/.test(inf.note) ? '📝 ' : ''}${esc(inf.note)}</div>` : ''}
       ${inf && inf.photo ? `<button class="sm ghost" style="margin-bottom:8px" onclick="fullImg('${SERVER}/api/photo/${esc(inf.photo)}?t=${esc(TEAM)}')">🖼️ Ekran görüntüsü</button>` : ''}
       <button class="ok big" onclick="deliverOne('${esc(g.key)}')">✅ Teslim ettim${g.total > 1 ? ` (${g.done + 1}. paket)` : ''}</button>
@@ -904,50 +946,68 @@ const PLATFORMS = ['Yemeksepeti', 'Yemek Sepeti', 'Getir', 'Trendyol', 'Migros',
 const fpNorm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]+/g, '');
 const pex = (p) => { try { return p && p.extra ? (typeof p.extra === 'string' ? JSON.parse(p.extra) : p.extra) : {}; } catch (e) { return {}; } };
 
-// Fiyuu ekranını oku: ön yüz (isim, platform, restoran, saat, ödeme, tutar) / arka yüz (adres, kazanç)
+// Fiyuu ekranını oku. Bir ekranda birden fazla sipariş kartı olabilir; telefon sağ sütunu (durum/saat/tutar) sona okuyabilir.
 function parseShot(text) {
-  const lines = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  const all = lines.join('\n');
-  const o = { side: 'unknown', name: '', platform: '', restaurant: '', status: '', otime: '', pay: '', amount: '', address: '', earn: '', pickup: '', phone: '', lines };
-  const isFront = /ödeme\s*tip|tutar|teslim\s*al\b|hazırlanıyor|yolda|hazır\b/i.test(all);
-  const isBack = /teslimat\s*adres|haritada\s*aç/i.test(all);
-  o.side = isFront && isBack ? 'both' : isFront ? 'front' : isBack ? 'back' : 'unknown';
-  const em = all.match(/paket\s*kazanc[ıi]\s*[:\-]?\s*([\d.,]+)/i); if (em) o.earn = em[1];
-  const pk = lines.find((l) => /avm|novada|nova mall|burger|cafe|kafe|keyf|çikolata|boston|242/i.test(l) && !/teslimat|kazanc/i.test(l) && l.length > 5);
-  if (pk) o.pickup = pk.replace(/^\W*\d?\s+(?=[A-ZÇĞİÖŞÜ]{3})/, '').replace(/\s+(pe|fc pe)$/i, '').trim();
+  const raw = (text || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const all = raw.join('\n');
+  // Bildirim ve menü yazılarını at
+  const noise = /fiyuu riders|fiyuu kurye|restoran[ıi]ndaki|siparişiniz|^(mutabakat|hakedi[sş]?|destek|menu|menü|chat başlat|teslim al|teslim et|teslim ai|me[sş]gul|müsait|haritada aç.*|gi|pe|fc)$/i;
+  const lines = raw.filter((l, i) => !(i === 0 && /^\d{1,2}:\d{2}/.test(l)) && !noise.test(l));
+  const o = { side: 'unknown', orders: [], address: '', addrNote: '', earn: '', pickup: '', phone: '', lines: raw };
+  // Kazanç: "PAKET KAZANCI 133,50" ya da "PAKET KAZANC" + "16330"
+  lines.forEach((l, i) => {
+    if (/paket\s*kazan/i.test(l)) {
+      const m = l.match(/([\d.]+,\d{2})/) || (lines[i + 1] || '').match(/^(\d{3,6})$/) || (lines[i + 1] || '').match(/^([\d.]+,\d{2})/);
+      if (m) o.earn = /,/.test(m[1]) ? m[1] : m[1].slice(0, -2) + ',' + m[1].slice(-2);
+    }
+  });
+  const pk = lines.find((l) => /^\W?\s?\d?\s*[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ .]{3,}$/.test(l) && /avm|novada|nova|manavgat|side|burger|cafe|keyf|çikolata|boston|242/i.test(l) && !/burger king$/i.test(l.trim()) || /^\d\s+[A-ZÇĞİÖŞÜ]/.test(l) && !/sokak|cad/i.test(l));
+  if (pk) o.pickup = pk.replace(/^\W*\d?\s+/, '').replace(/\s+(pe|fc pe|fc)$/i, '').trim();
   const ph = all.match(/(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/); if (ph) o.phone = ph[0].replace(/[\s-]/g, '').replace(/^\+?90/, '').replace(/^(?!0)/, '0');
-  const junk = /^(meşgul|müsait|çevrimiçi|çevrimdışı|chat başlat|sohbet başlat|haritada aç|mutabakat|hakediş|destek|menu|menü|teslim al|teslim et|ödeme tipi|tutar|pe|fc|teslimat adresi|\d{1,2}[:.]\d{2})$/i;
-  if (isFront) {
-    lines.forEach((l, i) => {
-      if (/hazırlanıyor|hazır$|yolda|teslim edildi|atandı|bekliyor/i.test(l) && l.length < 20) o.status = l;
-      const t = l.match(/^\D{0,3}(\d{1,2}[:.]\d{2})\s*$/); if (t && !o.otime && i > 2) o.otime = t[1].replace('.', ':');
-      if (/ödeme\s*tip/i.test(l)) { const nx = lines.slice(i + 1, i + 5).find((x) => /ödeme|nakit|kart|online|kapıda|internetten/i.test(x) && !/ödeme\s*tip/i.test(x)); if (nx) o.pay = nx.replace(/\s*tutar.*$/i, '').trim(); }
-      const am = l.match(/([\d.]+,\d{2})\s*₺?/); if (am && /tutar/i.test(lines.slice(Math.max(0, i - 2), i + 1).join(' ')) && !o.amount) o.amount = am[1];
-    });
-    if (!o.pay) { const pl = lines.find((l) => /online ödeme|internetten|kapıda|nakit|kredi kart|banka kart/i.test(l)); if (pl) o.pay = pl; }
-    if (o.pay) { const pm = o.pay.match(/\s*([\d.]+,\d{2})\s*₺?\s*$/); if (pm) { o.amount = pm[1]; o.pay = o.pay.slice(0, pm.index).trim(); } }
-    if (!o.amount) { const am = lines.map((l) => l.match(/([\d.]+,\d{2})\s*₺/)).filter(Boolean).map((m) => m[1]).filter((v) => v !== o.earn); if (am.length) o.amount = am[am.length - 1]; }
-    // İsim + platform satırı: "Kenan Yemeksepeti"
-    const nl = lines.find((l) => PLATFORMS.some((pf) => new RegExp(pf.replace(' ', '\\s*'), 'i').test(l)) && !/ödeme/i.test(l));
-    if (nl) { const pf = PLATFORMS.find((pf) => new RegExp(pf.replace(' ', '\\s*'), 'i').test(nl)); o.platform = pf.replace('Yemek Sepeti', 'Yemeksepeti'); o.name = nl.replace(new RegExp(pf.replace(' ', '\\s*'), 'i'), '').replace(/hazırlanıyor|yolda/ig, '').trim(); }
-    if (!o.name) { const c = lines.find((l, i) => i > 2 && /^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)?$/.test(l) && !junk.test(l)); if (c) o.name = c; }
-    // Restoran: büyük harfli kısa satır (POPEYES), alım yeri satırı değil
-    const rl = lines.find((l) => /^[A-ZÇĞİÖŞÜ0-9&' .-]{3,24}$/.test(l) && !junk.test(l) && l !== o.pickup && !/kazanc|ödeme|tutar|meşgul|teslim/i.test(l) && !/^\d/.test(l));
-    if (rl) o.restaurant = rl.trim();
+
+  // ---- Sipariş kartları: her "ÖDEME TİPİ" bir kart ----
+  const isStatus = (l) => /^(hazırlan[ıi]yor|hazır|yolda|teslim edildi|atandı|bekliyor|alındı|iptal)$/i.test(l);
+  const timeOf = (l) => { const m = l.match(/^(?:[O0o9©@®]\s+)?(\d{1,2})[:.](\d{2})$/); return m ? m[1].padStart(2, '0') + ':' + m[2] : null; };
+  const amountOf = (l) => { const m = l.match(/^([\d.]+,\d{2})\s*\S?$/); return m ? m[1] : null; };
+  const skip = (l) => isStatus(l) || timeOf(l) || amountOf(l) || /^(tutar|ödeme tip[iı])$/i.test(l) || /kazan/i.test(l) || /^\d{3,6}$/.test(l);
+  const PF = [['Trendyol Go', /trendyol/i], ['Yemeksepeti', /yemek\s*sepeti/i], ['Getir', /getir/i], ['Migros Yemek', /migros/i], ['Tıkla Gelsin', /t[ıi]kla\s*gelsin/i]];
+  const odeme = lines.map((l, i) => (/^ödeme\s*tip[iı]/i.test(l) ? i : -1)).filter((i) => i >= 0);
+  for (const oi of odeme) {
+    const ord = { name: '', platform: '', restaurant: '', status: '', otime: '', pay: '', amount: '' };
+    let j = oi - 1;
+    while (j >= 0 && skip(lines[j])) j--;
+    if (j >= 0 && /^[A-ZÇĞİÖŞÜ0-9&' .-]{3,30}$/.test(lines[j]) && !/^(MANAVGAT|ANTALYA|SIDE)$/.test(lines[j])) { ord.restaurant = lines[j]; j--; }
+    while (j >= 0 && skip(lines[j])) j--;
+    if (j >= 0 && !/sokak|cad|no\s*:|kat\s*:|daire|teslimat|kazan|^\d/i.test(lines[j]) && lines[j].length < 40) ord.name = lines[j];
+    const pl = lines.slice(oi + 1, oi + 4).find((l) => !skip(l) && !/^[A-ZÇĞİÖŞÜ0-9&' .-]{3,30}$/.test(l) || /ödeme|nakit|kart|online|kapıda|internetten|trendyol|yemek/i.test(l));
+    if (pl) {
+      ord.pay = pl;
+      const pm = pl.match(/\s*([\d.]+,\d{2})\s*\S?$/); if (pm) { ord.amount = pm[1]; ord.pay = pl.slice(0, pm.index).trim(); }
+    }
+    for (const [n, re] of PF) { if (re.test(ord.name)) { ord.platform = n; ord.name = ord.name.replace(re, '').trim(); } else if (!ord.platform && re.test(ord.pay)) ord.platform = n; }
+    o.orders.push(ord);
   }
-  if (isBack) {
-    // Satırların sırası telefona göre değişebiliyor: adresi kalıbından tanı (sokak/cadde/no/kat/daire…)
-    const adrRe = /\b(sokak|sk\.?|sok\.?|cadde|caddesi|cad\.?|cd\.?|bulvar|bulvarı|blv\.?|mah\.?|mahalle|mahallesi|mh\.?|site|sitesi|apt|apartman|blok)\b|\bno\s*[:.]?\s*\d|\bkat\s*[:.]?\s*\d|\bdaire\s*[:.]?\s*\d|\d+\.\s*sokak/i;
-    const bad = /kazanc|ödeme|tutar|meşgul|teslimat adres|haritada|chat|mutabakat|hakediş|destek|menu|novada|avm\s*fc/i;
-    const adr = [];
-    lines.forEach((l, i) => {
-      const t = l.replace(/haritada\s*aç\s*→?/i, '').trim();
-      if (!t || bad.test(t) || junk.test(t)) return;
-      if (adrRe.test(t) || (adr.length && adr.lastIdx === i - 1 && /şirket|ev\b|iş\b|kat|daire|apt|tarif/i.test(t))) { adr.push(t); adr.lastIdx = i; }
-    });
-    o.address = adr.join(' ').replace(/\s+/g, ' ').slice(0, 300);
-  }
+  // Sağ sütun değerleri sırayla kartlara dağıtılır
+  const sts = lines.filter(isStatus), tms = lines.map(timeOf).filter(Boolean), ams = lines.filter((l) => !/kazan/i.test(l)).map(amountOf).filter((a) => a && a !== o.earn);
+  o.orders.forEach((ord, k) => { ord.status = ord.status || sts[k] || ''; ord.otime = tms[k] || ''; if (!ord.amount) ord.amount = ams[k] || ''; });
+
+  // ---- Teslimat adresi: kalıbından tanı ----
+  const adrRe = /\b(sokak|sk\.?|sok\.?|cadde|caddesi|cad\.?|cd\.?|bulvar|bulvarı|blv\.?|mah\.?|mahalle|mahallesi|mh\.?|site|sitesi|apt|apartman|blok)\b|\bno\s*[:.]?\s*\d|\bkat\s*[:.]?\s*\d|\bdaire\s*[:.]?\s*\d|\d+\.\s*sokak/i;
+  const bad = /kazan|ödeme|tutar|teslimat adres|novada|avm\s*fc/i;
+  const adr = []; let last = -9;
+  lines.forEach((l, i) => {
+    if (bad.test(l) || skip(l)) return;
+    if (adrRe.test(l)) { adr.push(l); last = i; }
+    else if (adr.length && last === i - 1 && /^[a-zçğıöşü ]{3,40}$/.test(l)) { o.addrNote = l; }
+  });
+  o.address = adr.join(' ').replace(/\s+/g, ' ').slice(0, 300);
+  o.side = o.orders.length && o.address ? 'both' : o.orders.length ? 'front' : o.address ? 'back' : 'unknown';
   return o;
+}
+// Bir okumayı paket adaylarına çevir
+function shotCandidates(p, img) {
+  if (!p.orders.length) return [{ x: { side: p.address ? 'back' : 'unknown', address: p.address, addrNote: p.addrNote, earn: p.earn, pickup: p.pickup, phone: p.phone }, imgs: [img], needPick: false }];
+  return p.orders.map((ord, k) => ({ x: { ...ord, pickup: p.pickup, phone: p.phone, side: 'front' }, imgs: [img], addr: p.address ? { address: p.address, addrNote: p.addrNote, earn: p.earn } : null, multi: p.orders.length }));
 }
 const fpF = (x) => (x.name || x.otime) ? fpNorm(x.name) + '|' + fpNorm(x.otime) + '|' + fpNorm(x.restaurant) : '';
 const fpB = (x) => x.address ? fpNorm(x.address).slice(0, 60) : '';
@@ -956,7 +1016,7 @@ function noteOf(x) {
 }
 function mergeParts(a, b) { // a: mevcut, b: yeni — boş olanları doldur
   const out = { ...a };
-  for (const k of ['name', 'platform', 'restaurant', 'status', 'otime', 'pay', 'amount', 'address', 'earn', 'pickup', 'phone']) if (!out[k] && b[k]) out[k] = b[k];
+  for (const k of ['name', 'platform', 'restaurant', 'status', 'otime', 'pay', 'amount', 'address', 'addrNote', 'earn', 'pickup', 'phone']) if (!out[k] && b[k]) out[k] = b[k];
   const hasF = !!(out.name || out.otime || out.pay), hasB = !!out.address;
   out.side = hasF && hasB ? 'both' : hasF ? 'front' : hasB ? 'back' : 'unknown';
   return out;
@@ -980,19 +1040,41 @@ window.onShots = (arr) => {
   if (!TEAM || !ME) return toast('Önce ekibe gir ve kendini seç');
   const list = (arr || []).filter((r) => !r.cancel);
   list.filter((r) => r.error).forEach((r) => toast(r.error));
-  const items = list.filter((r) => r.image || r.text).map((r) => ({ img: r.image || null, x: parseShot(r.text || '') }));
-  if (!items.length) return;
-  // Aynı seçimde bir ön + bir arka yüz → tek paket
-  const fr = items.filter((i) => i.x.side === 'front'), bk = items.filter((i) => i.x.side === 'back');
-  if (items.length === 2 && fr.length === 1 && bk.length === 1) {
-    shotQueue = [{ x: mergeParts(fr[0].x, bk[0].x), imgs: [fr[0].img, bk[0].img] }];
-  } else shotQueue = items.map((i) => ({ x: i.x, imgs: [i.img] }));
-  nextShot();
+  let cands = [];
+  for (const r of list.filter((r) => r.image || r.text)) cands.push(...shotCandidates(parseShot(r.text || ''), r.image || null));
+  // Adres tek bir siparişe aitse (ekranda tek sipariş) hemen birleştir
+  cands.forEach((c) => { if (c.addr && c.multi === 1) { c.x = mergeParts(c.x, c.addr); c.addr = null; } });
+  // Ayrı bir arka yüz + tek ön yüz → birleştir
+  const backs = cands.filter((c) => c.x.side === 'back'), fronts = cands.filter((c) => c.x.side === 'front' && !c.addr);
+  if (backs.length === 1 && fronts.length === 1) { fronts[0].x = mergeParts(fronts[0].x, backs[0].x); fronts[0].imgs.push(...backs[0].imgs); cands = cands.filter((c) => c !== backs[0]); }
+  // Aynı sipariş iki görüntüde de varsa tek pakete indir
+  const byF = {};
+  cands = cands.filter((c) => { const f = fpF(c.x); if (!f) return true; if (byF[f]) { byF[f].x = mergeParts(byF[f].x, c.x); byF[f].imgs.push(...c.imgs); if (c.addr && !byF[f].addr) byF[f].addr = c.addr; return false; } byF[f] = c; return true; });
+  // Birden çok siparişli ekranda adres hangisinin? → sor
+  const withAddr = cands.filter((c) => c.addr);
+  if (withAddr.length > 1 && !withAddr.some((c) => c.x.address)) {
+    window._wa = { cands, addr: withAddr[0].addr };
+    openModal(`<div class="hd"><h2>📍 Bu adres hangi siparişin?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
+      <div class="kvs" style="margin-bottom:10px"><div class="kv"><span>📍</span><b>${esc(withAddr[0].addr.address)}</b></div></div>
+      ${withAddr.map((c, k) => `<button class="big" style="margin-bottom:8px;text-align:left;background:var(--card)" onclick="pickAddrOwner(${k})"><b>${esc(c.x.name || 'İsimsiz')}</b> <span class="mut small">${esc([c.x.restaurant, c.x.otime, c.x.amount && c.x.amount + ' ₺'].filter(Boolean).join(' · '))}</span></button>`).join('')}
+      <button class="big ghost" onclick="pickAddrOwner(-1)">Hiçbiri / bilmiyorum</button>`);
+    return;
+  }
+  withAddr.forEach((c) => { c.x = mergeParts(c.x, c.addr); c.addr = null; });
+  shotQueue = cands; shotTotal = cands.length; nextShot();
 };
+window.pickAddrOwner = (k) => {
+  closeModal(); const { cands, addr } = window._wa;
+  const wa = cands.filter((c) => c.addr);
+  wa.forEach((c, i) => { if (i === k) c.x = mergeParts(c.x, addr); c.addr = null; });
+  shotQueue = cands; shotTotal = cands.length; nextShot();
+};
+let shotTotal = 0;
 window.onShot = (r) => window.onShots([r]);
 function nextShot() {
   const c = shotQueue.shift(); if (!c) return;
   const dup = findDup(c.x);
+  if (dup) { const de = pex(dup); if ((c.x.address && !dup.address) || ((c.x.name || c.x.pay) && !(de.name || de.pay))) return mergeInto(dup, c); }
   if (dup) {
     openModal(`<div class="hd"><h2>⚠️ Bu paket zaten var</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
       <div class="hero" style="--c:var(--warn)"><b>${esc(pex(dup).name || dup.customer || 'Paket')}</b><div class="small mut">${esc(dup.address || '')}</div>
@@ -1031,15 +1113,18 @@ function confirmShot(c) {
   const owners = S.couriers.map((k) => ({ v: 'c' + k.id, l: k.id === ME ? 'Ben' : first(k.id), col: k.color }));
   pools().forEach((pl) => owners.push({ v: 'p' + pl.id, l: '📥 ' + pl.name, col: POOLC }));
   window._own = 'c' + ME;
-  const row = (ic, k, v) => v ? `<div class="kv"><span>${ic}</span><span class="mut">${k}</span><b>${esc(v)}</b></div>` : '';
-  openModal(`<div class="hd"><h2>📦 Paket</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
-    <div class="row" style="gap:6px;margin-bottom:8px">${c.imgs.filter(Boolean).map((im) => `<img src="${esc(im)}" style="height:96px;border-radius:12px;background:#000" onclick="fullImg(this.src)">`).join('')}
-      <div class="grow small">${x.side === 'both' ? '✅ Ön + arka yüz tamam' : x.side === 'front' ? '🟡 Ön yüz — arka yüzü (adres) sonra yükleyebilirsin' : x.side === 'back' ? '🟡 Arka yüz — ön yüzü (isim/ödeme) sonra yükleyebilirsin' : '❔ Fiyuu ekranı tanınmadı, elle doldur'}</div></div>
-    <div class="kvs">${row('👤', 'Müşteri', x.name)}${row('📱', 'Platform', x.platform)}${row('🍔', 'Restoran', x.restaurant)}${row('🕐', 'Saat', x.otime)}${row('💳', 'Ödeme', x.pay)}${row('🧾', 'Tutar', x.amount && x.amount + ' ₺')}${row('💰', 'Kazanç', x.earn && x.earn + ' ₺')}${row('📍', 'Adres', x.address)}</div>
-    <details style="margin:6px 0"><summary class="small mut">✏️ Düzelt</summary>
-      <label>Müşteri</label><input id="csName" value="${esc(x.name)}"><label>Adres</label><textarea id="csAdr">${esc(x.address)}</textarea>
-      <div class="row"><div class="grow"><label>Saat</label><input id="csTime" value="${esc(x.otime)}"></div><div class="grow"><label>Tutar</label><input id="csAmt" value="${esc(x.amount)}"></div></div>
-      <label>Ödeme</label><input id="csPay" value="${esc(x.pay)}"></details>
+  const inp = (id, ic, lbl, v, ph) => `<div class="fi"><span>${ic}</span><div class="grow"><small>${lbl}</small><input id="${id}" value="${esc(v || '')}" placeholder="${ph || ''}"></div></div>`;
+  const n = shotTotal > 1 ? ` <span class="mut small">(${shotTotal - shotQueue.length}/${shotTotal})</span>` : '';
+  openModal(`<div class="hd"><h2>📦 Paketi kontrol et${n}</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
+    <div class="row" style="gap:6px;margin-bottom:8px">${c.imgs.filter(Boolean).map((im) => `<img src="${esc(im)}" style="height:84px;border-radius:12px;background:#000" onclick="fullImg(this.src)">`).join('')}
+      <div class="grow small">${x.side === 'both' ? '✅ İsim ve adres okundu' : x.side === 'front' ? '🟡 Adres yok — arka yüzü sonra yükle' : x.side === 'back' ? '🟡 İsim/ödeme yok — ön yüzü sonra yükle' : '❔ Ekran tanınmadı, elle doldur'}</div></div>
+    <div class="chkw">👀 Okunan bilgileri kontrol et, yanlışsa üstüne dokunup düzelt</div>
+    <div class="fis">${inp('csName', '👤', 'Müşteri', x.name, 'İsim')}
+      ${inp('csRest', '🍔', 'Restoran', x.restaurant, 'Restoran')}
+      <div class="row" style="gap:0">${inp('csTime', '🕐', 'Saat', x.otime, '00:00')}${inp('csAmt', '🧾', 'Tutar ₺', x.amount, '0,00')}</div>
+      ${inp('csPay', '💳', 'Ödeme', x.pay, 'Nakit / Online…')}
+      <div class="fi"><span>📍</span><div class="grow"><small>Adres</small><textarea id="csAdr" placeholder="Adres yok">${esc(x.address || '')}</textarea></div></div>
+      ${x.earn ? `<div class="fi"><span>💰</span><div class="grow"><small>Paket kazancı</small><b>${esc(x.earn)} ₺</b></div></div>` : ''}</div>
     <label>Paket kimin hesabına düştü?</label>
     <div class="ownchips">${owners.map((o) => `<button class="oc ${o.v === window._own ? 'act' : ''}" style="--c:${esc(o.col)}" onclick="pickOwn('${o.v}',this)">${esc(o.l)}</button>`).join('')}</div>
     <p class="small mut" id="ownHint">Paketi hesabın sahibi götürür. Ortak hesap seçilirse sistem en uygun kişiye atar.</p>
@@ -1050,7 +1135,7 @@ window.pickOwn = (v, el) => { window._own = v; document.querySelectorAll('.oc').
 window.saveShot = async () => {
   const c = window._cs; const x = { ...c.x };
   const g = (id) => $(id) ? $(id).value.trim() : null;
-  if (g('#csName') !== null) { x.name = g('#csName'); x.address = g('#csAdr'); x.otime = g('#csTime'); x.amount = g('#csAmt'); x.pay = g('#csPay'); }
+  if (g('#csName') !== null) { x.name = g('#csName'); x.restaurant = g('#csRest'); x.address = g('#csAdr'); x.otime = g('#csTime'); x.amount = g('#csAmt'); x.pay = g('#csPay'); }
   x.fpF = fpF(x); x.fpB = fpB(x);
   if (findDup(x)) { closeModal(); shotQueue.unshift({ x, imgs: c.imgs }); return nextShot(); }
   const btn = $('#csSave'); btn.disabled = true; btn.textContent = '📍 Adres haritada bulunuyor…';
