@@ -994,19 +994,27 @@ function parseShot(text) {
   // ---- Teslimat adresi: kalıbından tanı ----
   const adrRe = /\b(sokak|sk\.?|sok\.?|cadde|caddesi|cad\.?|cd\.?|bulvar|bulvarı|blv\.?|mah\.?|mahalle|mahallesi|mh\.?|site|sitesi|apt|apartman|blok)\b|\bno\s*[:.]?\s*\d|\bkat\s*[:.]?\s*\d|\bdaire\s*[:.]?\s*\d|\d+\.\s*sokak/i;
   const bad = /kazan|ödeme|tutar|teslimat adres|novada|avm\s*fc/i;
-  const adr = []; let last = -9;
+  // Adresleri bloklara ayır: Fiyuu aynı adresi iki kez gösterebiliyor (ya da her sipariş için ayrı adres)
+  const blocks = []; let cur = null, last = -9;
+  const startsNew = (l) => /^[A-ZÇĞİÖŞÜ][\wçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][\wçğıöşü]+)?\s+(mh\.?|mah\.?|mahallesi)\b/i.test(l);
   lines.forEach((l, i) => {
     if (bad.test(l) || skip(l)) return;
-    if (adrRe.test(l)) { adr.push(l); last = i; }
-    else if (adr.length && last === i - 1 && /^[a-zçğıöşü ]{3,40}$/.test(l)) { o.addrNote = l; }
+    if (adrRe.test(l) || (cur && last === i - 1 && /\/(antalya|manavgat)|manavgat|antalya/i.test(l) && l.length < 40)) {
+      if (!cur || startsNew(l) || /(manavgat|antalya)\s*$/i.test(cur.join(' ')) || last < i - 2) { cur = []; blocks.push(cur); }
+      cur.push(l); last = i;
+    } else if (cur && last === i - 1 && /^[a-zçğıöşü ]{3,40}$/.test(l)) { o.addrNote = l; }
   });
-  o.address = adr.join(' ').replace(/\s+/g, ' ').slice(0, 300);
+  const seen = new Set();
+  o.addresses = blocks.map((b) => b.join(' ').replace(/\s+/g, ' ').trim()).filter((a) => { const k = a.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, ''); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  o.address = (o.addresses[0] || '').slice(0, 300);
   o.side = o.orders.length && o.address ? 'both' : o.orders.length ? 'front' : o.address ? 'back' : 'unknown';
   return o;
 }
 // Bir okumayı paket adaylarına çevir
 function shotCandidates(p, img) {
   if (!p.orders.length) return [{ x: { side: p.address ? 'back' : 'unknown', address: p.address, addrNote: p.addrNote, earn: p.earn, pickup: p.pickup, phone: p.phone }, imgs: [img], needPick: false }];
+  if (p.addresses && p.addresses.length > 1 && p.addresses.length === p.orders.length)
+    return p.orders.map((ord, k) => ({ x: { ...ord, pickup: p.pickup, phone: p.phone, address: p.addresses[k], side: 'both' }, imgs: [img], addr: null, multi: p.orders.length }));
   return p.orders.map((ord, k) => ({ x: { ...ord, pickup: p.pickup, phone: p.phone, side: 'front' }, imgs: [img], addr: p.address ? { address: p.address, addrNote: p.addrNote, earn: p.earn } : null, multi: p.orders.length }));
 }
 const fpF = (x) => (x.name || x.otime) ? fpNorm(x.name) + '|' + fpNorm(x.otime) + '|' + fpNorm(x.restaurant) : '';
