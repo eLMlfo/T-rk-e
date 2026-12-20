@@ -781,7 +781,7 @@ function renderPaket() {
   for (const g of gs) for (const p of g.items) if (p.state === 'teslim' && (p.pool || p.owner_id !== p.carrier_id) && (p.updated || 0) >= midnight.getTime()) {
     const k = p.carrier_id + '>' + (p.pool ? 'h' + p.pool : p.owner_id); today[k] = (today[k] || 0) + 1;
   }
-  let h = `<button class="upbtn" onclick="shotNew()"><span>📸</span><div class="grow"><b>Paket yükle</b><small>Fiyuu ekranının ön ve arka yüzünü birlikte seç</small></div><i>＋</i></button>`;
+  let h = `<button class="upbtn" onclick="shotNew()"><span>📸</span><div class="grow"><b>Paket yükle</b><small>Kartların ön yüzü + çevrilmiş hali (2 ekran görüntüsü) birlikte seç</small></div><i>＋</i></button>`;
   for (const g of mine) {
     const o = C(g.owner), own = g.owner === ME && !g.pool, inf = g.info;
     const col = g.pool ? POOLC : own ? 'var(--acc)' : (o ? o.color : '#999');
@@ -972,7 +972,9 @@ function parseShot(text) {
   const skip = (l) => isStatus(l) || timeOf(l) || amountOf(l) || /^(tutar|ödeme tip[iı])$/i.test(l) || /kazan/i.test(l) || /^\d{3,6}$/.test(l);
   const PF = [['Trendyol Go', /trendyol/i], ['Yemeksepeti', /yemek\s*sepeti/i], ['Getir', /getir/i], ['Migros Yemek', /migros/i], ['Tıkla Gelsin', /t[ıi]kla\s*gelsin/i]];
   const odeme = lines.map((l, i) => (/^ödeme\s*tip[iı]/i.test(l) ? i : -1)).filter((i) => i >= 0);
+  const frontAt = [];
   for (const oi of odeme) {
+    frontAt.push(oi - 2);
     const ord = { name: '', platform: '', restaurant: '', status: '', otime: '', pay: '', amount: '' };
     let j = oi - 1;
     while (j >= 0 && skip(lines[j])) j--;
@@ -991,36 +993,53 @@ function parseShot(text) {
   const sts = lines.filter(isStatus), tms = lines.map(timeOf).filter(Boolean), ams = lines.filter((l) => !/kazan/i.test(l)).map(amountOf).filter((a) => a && a !== o.earn);
   o.orders.forEach((ord, k) => { ord.status = ord.status || sts[k] || ''; ord.otime = tms[k] || ''; if (!ord.amount) ord.amount = ams[k] || ''; });
 
-  // ---- Teslimat adresi: kalıbından tanı ----
+  // ---- Arka yüzler (adres kartları): her "Teslimat Adresi" bir kart. Üstteki blok adres, alttaki müşteri notu ----
   const adrRe = /\b(sokak|sk\.?|sok\.?|cadde|caddesi|cad\.?|cd\.?|bulvar|bulvarı|blv\.?|mah\.?|mahalle|mahallesi|mh\.?|site|sitesi|apt|apartman|blok)\b|\bno\s*[:.]?\s*\d|\bkat\s*[:.]?\s*\d|\bdaire\s*[:.]?\s*\d|\d+\.\s*sokak/i;
   const bad = /kazan|ödeme|tutar|teslimat adres|novada|avm\s*fc/i;
-  // Adresleri bloklara ayır: Fiyuu aynı adresi iki kez gösterebiliyor (ya da her sipariş için ayrı adres)
-  const blocks = []; let cur = null, last = -9;
   const startsNew = (l) => /^[A-ZÇĞİÖŞÜ][\wçğıöşü]+(\s+[A-ZÇĞİÖŞÜ][\wçğıöşü]+)?\s+(mh\.?|mah\.?|mahallesi)\b/i.test(l);
+  const orderNames = new Set(o.orders.map((x) => x.name).concat(o.orders.map((x) => x.restaurant)).filter(Boolean));
+  lines.forEach((l, i) => { if (/^ödeme\s*tip/i.test(l) && i >= 2) { orderNames.add(lines[i - 1]); orderNames.add(lines[i - 2]); } });
+  const blocks = []; let cur = null, last = -9;
   lines.forEach((l, i) => {
     if (bad.test(l) || skip(l)) return;
-    if (adrRe.test(l) || (cur && last === i - 1 && /\/(antalya|manavgat)|manavgat|antalya/i.test(l) && l.length < 40)) {
-      if (!cur || startsNew(l) || /(manavgat|antalya)\s*$/i.test(cur.join(' ')) || last < i - 2) { cur = []; blocks.push(cur); }
-      cur.push(l); last = i;
-    } else if (cur && last === i - 1 && /^[a-zçğıöşü ]{3,40}$/.test(l)) { o.addrNote = l; }
+    if (adrRe.test(l) || (cur && last === i - 1 && /manavgat|antalya/i.test(l) && l.length < 40)) {
+      if (!cur || startsNew(l) || /(manavgat|antalya)\s*$/i.test(cur.lines.join(' ')) || last < i - 2) { cur = { i, lines: [] }; blocks.push(cur); }
+      cur.lines.push(l); last = i;
+    } else if (cur && last === i - 1 && !orderNames.has(l) && /^[a-zçğıöşüA-ZÇĞİÖŞÜ0-9 .,'!-]{3,60}$/.test(l) && !/^[A-ZÇĞİÖŞÜ0-9&' .-]{3,30}$/.test(l)) { cur.note = (cur.note ? cur.note + ' ' : '') + l; last = i; }
   });
-  const seen = new Set();
-  o.addresses = blocks.map((b) => b.join(' ').replace(/\s+/g, ' ').trim()).filter((a) => { const k = a.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, ''); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-  o.address = (o.addresses[0] || '').slice(0, 300);
-  o.side = o.orders.length && o.address ? 'both' : o.orders.length ? 'front' : o.address ? 'back' : 'unknown';
+  const norm = (t) => t.toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]/g, '');
+  const anchors = lines.map((l, i) => (/teslimat\s*adres/i.test(l) ? i : -1)).filter((i) => i >= 0);
+  const backs = [];
+  const nb = Math.max(anchors.length, blocks.length ? 1 : 0);
+  for (let k = 0; k < nb; k++) backs.push({ kind: 'back', at: anchors[k] != null ? anchors[k] : (blocks[0] ? blocks[0].i : 9999), address: '', addrNote: '' });
+  // Blokları sırayla kartlara ver: ilk blok adres; aynı adres ya da mahalle ile başlamayan blok → o kartın notu; mahalle ile başlayan yeni blok → sonraki kart
+  let bi = 0;
+  for (const bl of blocks) {
+    const txt = bl.lines.join(' ').replace(/\s+/g, ' ').trim();
+    let card = backs[bi] || backs[backs.length - 1];
+    if (!card) break;
+    if (!card.address) { card.address = txt; if (bl.note) card.addrNote = bl.note; continue; }
+    if (norm(txt) === norm(card.address) || !startsNew(bl.lines[0])) { if (norm(txt) !== norm(card.address)) card.addrNote = (card.addrNote ? card.addrNote + ' ' : '') + txt; continue; }
+    if (bi + 1 < backs.length) { bi++; card = backs[bi]; card.address = txt; if (bl.note) card.addrNote = bl.note; }
+  }
+  backs.forEach((b) => { if (b.addrNote && norm(b.addrNote) === norm(b.address)) b.addrNote = ''; b.address = b.address.slice(0, 300); });
+  // ---- Ekrandaki kartlar yukarıdan aşağı: ön yüzler + arka yüzler ----
+  const fronts = o.orders.map((ord, k) => ({ kind: 'front', at: frontAt[k], ...ord }));
+  o.slots = fronts.concat(backs.filter((b) => b.address)).sort((a, b) => a.at - b.at);
+  o.address = (backs.find((b) => b.address) || {}).address || '';
+  o.side = fronts.length && o.address ? 'mixed' : fronts.length ? 'front' : o.address ? 'back' : 'unknown';
   return o;
 }
-// Bir okumayı paket adaylarına çevir
-function shotCandidates(p, img) {
-  if (!p.orders.length) return [{ x: { side: p.address ? 'back' : 'unknown', address: p.address, addrNote: p.addrNote, earn: p.earn, pickup: p.pickup, phone: p.phone }, imgs: [img], needPick: false }];
-  if (p.addresses && p.addresses.length > 1 && p.addresses.length === p.orders.length)
-    return p.orders.map((ord, k) => ({ x: { ...ord, pickup: p.pickup, phone: p.phone, address: p.addresses[k], side: 'both' }, imgs: [img], addr: null, multi: p.orders.length }));
-  return p.orders.map((ord, k) => ({ x: { ...ord, pickup: p.pickup, phone: p.phone, side: 'front' }, imgs: [img], addr: p.address ? { address: p.address, addrNote: p.addrNote, earn: p.earn } : null, multi: p.orders.length }));
+// Bir kart → bir paket adayı (aynı ekrandaki kartlar asla birleştirilmez)
+function slotToCand(sl, p, img) {
+  if (sl.kind === 'back') return { x: { side: 'back', address: sl.address, addrNote: sl.addrNote, pickup: p.pickup, earn: p.slots.length === 1 ? p.earn : '' }, imgs: [img] };
+  const { kind, at, ...ord } = sl;
+  return { x: { ...ord, side: 'front', pickup: p.pickup, phone: p.phone, earn: p.slots.length === 1 ? p.earn : '' }, imgs: [img] };
 }
 const fpF = (x) => (x.name || x.otime) ? fpNorm(x.name) + '|' + fpNorm(x.otime) + '|' + fpNorm(x.restaurant) : '';
 const fpB = (x) => x.address ? fpNorm(x.address).slice(0, 60) : '';
 function noteOf(x) {
-  return [x.restaurant && '🍔 ' + x.restaurant, x.otime && '🕐 ' + x.otime, x.pay && '💳 ' + x.pay, x.amount && '🧾 ' + x.amount + ' ₺', x.earn && '💰 ' + x.earn + ' ₺'].filter(Boolean).join(' · ');
+  return [x.addrNote && '📝 ' + x.addrNote,x.restaurant && '🍔 ' + x.restaurant, x.otime && '🕐 ' + x.otime, x.pay && '💳 ' + x.pay, x.amount && '🧾 ' + x.amount + ' ₺', x.earn && '💰 ' + x.earn + ' ₺'].filter(Boolean).join(' · ');
 }
 function mergeParts(a, b) { // a: mevcut, b: yeni — boş olanları doldur
   const out = { ...a };
@@ -1048,33 +1067,23 @@ window.onShots = (arr) => {
   if (!TEAM || !ME) return toast('Önce ekibe gir ve kendini seç');
   const list = (arr || []).filter((r) => !r.cancel);
   list.filter((r) => r.error).forEach((r) => toast(r.error));
+  const shots = list.filter((r) => r.image || r.text).map((r) => { const p = parseShot(r.text || ''); return { p, img: r.image || null, cands: p.slots.map((sl) => slotToCand(sl, p, r.image || null)) }; });
+  if (!shots.length) return;
   let cands = [];
-  for (const r of list.filter((r) => r.image || r.text)) cands.push(...shotCandidates(parseShot(r.text || ''), r.image || null));
-  // Adres tek bir siparişe aitse (ekranda tek sipariş) hemen birleştir
-  cands.forEach((c) => { if (c.addr && c.multi === 1) { c.x = mergeParts(c.x, c.addr); c.addr = null; } });
-  // Ayrı bir arka yüz + tek ön yüz → birleştir
-  const backs = cands.filter((c) => c.x.side === 'back'), fronts = cands.filter((c) => c.x.side === 'front' && !c.addr);
-  if (backs.length === 1 && fronts.length === 1) { fronts[0].x = mergeParts(fronts[0].x, backs[0].x); fronts[0].imgs.push(...backs[0].imgs); cands = cands.filter((c) => c !== backs[0]); }
-  // Aynı sipariş iki görüntüde de varsa tek pakete indir
-  const byF = {};
-  cands = cands.filter((c) => { const f = fpF(c.x); if (!f) return true; if (byF[f]) { byF[f].x = mergeParts(byF[f].x, c.x); byF[f].imgs.push(...c.imgs); if (c.addr && !byF[f].addr) byF[f].addr = c.addr; return false; } byF[f] = c; return true; });
-  // Birden çok siparişli ekranda adres hangisinin? → sor
-  const withAddr = cands.filter((c) => c.addr);
-  if (withAddr.length > 1 && !withAddr.some((c) => c.x.address)) {
-    window._wa = { cands, addr: withAddr[0].addr };
-    openModal(`<div class="hd"><h2>📍 Bu adres hangi siparişin?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
-      <div class="kvs" style="margin-bottom:10px"><div class="kv"><span>📍</span><b>${esc(withAddr[0].addr.address)}</b></div></div>
-      ${withAddr.map((c, k) => `<button class="big" style="margin-bottom:8px;text-align:left;background:var(--card)" onclick="pickAddrOwner(${k})"><b>${esc(c.x.name || 'İsimsiz')}</b> <span class="mut small">${esc([c.x.restaurant, c.x.otime, c.x.amount && c.x.amount + ' ₺'].filter(Boolean).join(' · '))}</span></button>`).join('')}
-      <button class="big ghost" onclick="pickAddrOwner(-1)">Hiçbiri / bilmiyorum</button>`);
-    return;
-  }
-  withAddr.forEach((c) => { c.x = mergeParts(c.x, c.addr); c.addr = null; });
-  shotQueue = cands; shotTotal = cands.length; nextShot();
-};
-window.pickAddrOwner = (k) => {
-  closeModal(); const { cands, addr } = window._wa;
-  const wa = cands.filter((c) => c.addr);
-  wa.forEach((c, i) => { if (i === k) c.x = mergeParts(c.x, addr); c.addr = null; });
+  // Ön yüz ekranı + kartlar çevrilmiş ekran: aynı sıradaki kartlar aynı pakettir
+  if (shots.length >= 2) {
+    const n = Math.max(...shots.map((s) => s.cands.length));
+    for (let k = 0; k < n; k++) {
+      const col = shots.map((s) => s.cands[k]).filter(Boolean);
+      const f = col.find((c) => c.x.side === 'front'), bk = col.find((c) => c.x.side === 'back');
+      if (f && bk) { f.x = mergeParts(f.x, bk.x); f.imgs.push(...bk.imgs); cands.push(f, ...col.filter((c) => c !== f && c !== bk)); }
+      else cands.push(...col);
+    }
+  } else cands = shots[0].cands;
+  // Aynı kart iki görüntüde aynı yüzle görünüyorsa tek pakete indir
+  const seen = {};
+  cands = cands.filter((c) => { const k = fpF(c.x) || 'B' + fpB(c.x); if (k === 'B') return true; if (seen[k]) { seen[k].x = mergeParts(seen[k].x, c.x); seen[k].imgs.push(...c.imgs); return false; } seen[k] = c; return true; });
+  if (shots.length === 1 && shots[0].cands.length > 1) toast(`📋 Ekranda ${shots[0].cands.length} ayrı kart var — her biri ayrı paket`, 3500);
   shotQueue = cands; shotTotal = cands.length; nextShot();
 };
 let shotTotal = 0;
@@ -1092,11 +1101,11 @@ function nextShot() {
     return;
   }
   const inc = findIncomplete(c.x);
-  if (inc.length === 1) return mergeInto(inc[0], c);
-  if (inc.length > 1) {
+  if (inc.length >= 1) {
     window._mc = c;
     openModal(`<div class="hd"><h2>Hangi pakete ait?</h2><button class="sm ghost" onclick="closeModal()">✕</button></div>
-      <p class="small mut">Bu ${c.x.side === 'back' ? 'arka yüz (adres)' : 'ön yüz (isim/ödeme)'} — eksik olan paketini seç:</p>
+      <div class="kvs" style="margin-bottom:8px"><div class="kv"><span>${c.x.side === 'back' ? '📍' : '👤'}</span><b>${esc(c.x.side === 'back' ? c.x.address : [c.x.name, c.x.restaurant, c.x.otime].filter(Boolean).join(' · '))}</b></div></div>
+      <p class="small mut">Bu ${c.x.side === 'back' ? 'adres' : 'sipariş'} şu yarım paketlerden birine mi ait? Emin değilsen “yeni paket” de.</p>
       ${inc.map((p) => `<button class="big" style="margin-bottom:8px;text-align:left;background:var(--card)" onclick="closeModal();mergeInto(S.packages.find(q=>q.id===${p.id}),window._mc)"><b>${esc(pex(p).name || p.address || 'Paket')}</b><div class="small mut">${hhmm(p.created)} · ${esc(noteOf(pex(p)) || p.address || '')}</div></button>`).join('')}
       <button class="big ghost" onclick="closeModal();confirmShot(window._mc)">Hayır, yeni paket</button>`);
     return;
@@ -1125,13 +1134,14 @@ function confirmShot(c) {
   const n = shotTotal > 1 ? ` <span class="mut small">(${shotTotal - shotQueue.length}/${shotTotal})</span>` : '';
   openModal(`<div class="hd"><h2>📦 Paketi kontrol et${n}</h2><button class="sm ghost" onclick="closeModal();nextShot()">✕</button></div>
     <div class="row" style="gap:6px;margin-bottom:8px">${c.imgs.filter(Boolean).map((im) => `<img src="${esc(im)}" style="height:84px;border-radius:12px;background:#000" onclick="fullImg(this.src)">`).join('')}
-      <div class="grow small">${x.side === 'both' ? '✅ İsim ve adres okundu' : x.side === 'front' ? '🟡 Adres yok — arka yüzü sonra yükle' : x.side === 'back' ? '🟡 İsim/ödeme yok — ön yüzü sonra yükle' : '❔ Ekran tanınmadı, elle doldur'}</div></div>
+      <div class="grow small">${x.side === 'both' ? '✅ Ön ve arka yüz eşleşti' : x.side === 'front' ? '🟡 Sadece ön yüz — kartı çevirip adresi de yükle' : x.side === 'back' ? '🟡 Sadece adres — kartın ön yüzünü de yükle' : '❔ Ekran tanınmadı, elle doldur'}</div></div>
     <div class="chkw">👀 Okunan bilgileri kontrol et, yanlışsa üstüne dokunup düzelt</div>
     <div class="fis">${inp('csName', '👤', 'Müşteri', x.name, 'İsim')}
       ${inp('csRest', '🍔', 'Restoran', x.restaurant, 'Restoran')}
       <div class="row" style="gap:0">${inp('csTime', '🕐', 'Saat', x.otime, '00:00')}${inp('csAmt', '🧾', 'Tutar ₺', x.amount, '0,00')}</div>
       ${inp('csPay', '💳', 'Ödeme', x.pay, 'Nakit / Online…')}
       <div class="fi"><span>📍</span><div class="grow"><small>Adres</small><textarea id="csAdr" placeholder="Adres yok">${esc(x.address || '')}</textarea></div></div>
+      ${x.addrNote ? `<div class="fi"><span>📝</span><div class="grow"><small>Müşteri notu</small><b>${esc(x.addrNote)}</b></div></div>` : ''}
       ${x.earn ? `<div class="fi"><span>💰</span><div class="grow"><small>Paket kazancı</small><b>${esc(x.earn)} ₺</b></div></div>` : ''}</div>
     <label>Paket kimin hesabına düştü?</label>
     <div class="ownchips">${owners.map((o) => `<button class="oc ${o.v === window._own ? 'act' : ''}" style="--c:${esc(o.col)}" onclick="pickOwn('${o.v}',this)">${esc(o.l)}</button>`).join('')}</div>
