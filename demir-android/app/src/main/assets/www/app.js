@@ -137,8 +137,8 @@ const V = {
     <section><h2>Hareketler</h2>${exList(w)}</section>`;
   },
   hareketler() {
-    const G = ['Hepsi', ...new Set(EX.map(e => e.g))], L = EX.filter(e => grp === 'Hepsi' || e.g === grp);
-    return `<div class="hero"><h1>Hareketler</h1><p class="mut" style="margin-top:4px">${EX.length} hareket, hiçbiri sehpa istemiyor</p></div>
+    const G = ['Hepsi', 'Sehpalı', ...new Set(EX.map(e => e.g))], L = EX.filter(e => grp === 'Hepsi' || (grp === 'Sehpalı' ? e.bench : e.g === grp)).sort((a, b) => !!b.bench - !!a.bench);
+    return `<div class="hero"><h1>Hareketler</h1><p class="mut" style="margin-top:4px">${EX.length} hareket, ${EX.filter(e => e.bench).length} tanesi sehpalı</p></div>
     <section><div class="chips">${G.map(g => `<button class="chip" data-a="grp" data-v="${g}" aria-pressed="${g === grp}">${g}</button>`).join('')}</div>
     <div class="cards">${L.map(e => `<button class="card" data-a="ex" data-v="${e.id}"><canvas data-th="${e.id}"></canvas><b>${e.n}</b><span class="mut sm">${EQ[e.eq]}, ${MUS[e.p[0]]}</span></button>`).join('')}</div></section>`;
   },
@@ -232,13 +232,16 @@ const allF = () => [...(S.prof.own || []), ...FOOD];
 const low = s => s.toLocaleLowerCase('tr');
 const flist = () => { const L = allF().map((f, i) => [f, i]).filter(([f]) => low(f.n).includes(low(q.trim()))); return L.map(([f, i]) => `<button class="row" style="width:100%;text-align:left;border-bottom:1px solid var(--line);padding:8px 0" data-a="fadd" data-v="${i}"><span class="gr"><b style="font-weight:600">${esc(f.n)}</b><br><span class="mut sm">${esc(f.u)}, ${nf(f.k, 0)} kcal, ${nf(f.p, 0)} g protein</span></span><span class="sq">+</span></button>`).join('') || '<p class="mut">Bulunamadı. Aşağıdan kendin ekleyebilirsin.</p>'; };
 
+// küçük resimler ekrana yaklaşınca çizilir
+const seen = new IntersectionObserver(L => L.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); Motion.thumb(e.target, X[e.target.dataset.th]); } }), { rootMargin: '300px' });
+const thumbs = root => root.querySelectorAll('[data-th]').forEach(c => seen.observe(c));
 function mount(root) {
   player?.stop(); player = null;
   const c = root.querySelector('[data-pl]');
   if (c) player = new Motion.Player(c, X[c.dataset.pl], { onLabel: t => { const l = root.querySelector('#lab'); if (l) l.textContent = t; } });
   const mp = root.querySelector('[data-map]');
-  if (mp) { const ms = muscles(mp.dataset.map); player = new Motion.Player(mp, { ...POSE, p: ms, s: [] }, { yaw: ms.includes('sirt') || ms.includes('arkabacak') ? 3.6 : .35, spin: .32, fix: [-.46, -.1, .46, 1.72] }); }
-  requestAnimationFrame(() => root.querySelectorAll('[data-th]').forEach(c => Motion.thumb(c, X[c.dataset.th])));
+  if (mp) { const ms = muscles(mp.dataset.map); player = new Motion.Player(mp, { ...POSE, p: ms, s: [] }, { yaw: ms.includes('sirt') || ms.includes('arkabacak') ? 3.6 : .35, spin: .32, fix: [-.47, -.12, .47, 1.84] }); }
+  requestAnimationFrame(() => thumbs(root));
 }
 function render() {
   $('#nav').innerHTML = TABS.map(([k, n, i]) => `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${i}${n}</button>`).join('');
@@ -254,7 +257,7 @@ let tt; function toast(t, undo) { $('#toast').innerHTML = `<div class="toast"><s
 
 /* ---------- alttan açılan ---------- */
 let bs = 0, bp = null;
-function openBs(h) { closeBs(); bs = 1; $('#bs').innerHTML = `<div class="shade" data-a="cbs"></div><div class="bs" role="dialog" aria-modal="true"><button class="grab" data-a="cbs" aria-label="Kapat"></button>${h}</div>`; requestAnimationFrame(() => $('#bs').querySelectorAll('[data-th]').forEach(c => Motion.thumb(c, X[c.dataset.th]))); }
+function openBs(h) { closeBs(); bs = 1; $('#bs').innerHTML = `<div class="shade" data-a="cbs"></div><div class="bs" role="dialog" aria-modal="true"><button class="grab" data-a="cbs" aria-label="Kapat"></button>${h}</div>`; requestAnimationFrame(() => thumbs($('#bs'))); }
 function closeBs() { bs = 0; $('#bs').innerHTML = ''; }
 
 /* ---------- dinlenme ---------- */
@@ -269,7 +272,7 @@ function rest(sec, pr) {
   <div class="radj"><button data-a="rst" data-v="-15">−15 sn</button><button data-a="rst" data-v="15">+15 sn</button></div>
   <div class="rnx"><canvas data-th="${it.id}"></canvas><div><p class="sm">Sırada</p><h3>${e.n}</h3><p>${j + 1}. set${s.kg ? `, ${nf(s.kg)} kg` : ''}, ${rng(e, it.lo, it.hi)}</p></div></div>
   <button class="btn big drk" data-a="rst" data-v="0">Hazırım</button></div></div>`;
-  requestAnimationFrame(() => $('#rest').querySelectorAll('[data-th]').forEach(c => Motion.thumb(c, X[c.dataset.th])));
+  requestAnimationFrame(() => thumbs($('#rest')));
   const f = () => { const ms = restEnd - Date.now(), q = Math.ceil(ms / 1000); if (q <= 0) { noRest(1); beep(); return; } $('#rs').textContent = Math.floor(q / 60) + ':' + pad(q % 60); $('#rc').style.strokeDasharray = Math.min(100, ms / 10 / restTot) + ' 100'; };
   f(); rt = setInterval(f, 250); bars();
 }
@@ -397,7 +400,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') window.onBack(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (V[h] && h !== tab) { tab = h; render(); } });
-addEventListener('resize', () => document.querySelectorAll('[data-th]').forEach(c => Motion.thumb(c, X[c.dataset.th])));
+addEventListener('resize', () => thumbs(document));
 
 /* ---------- açılış ---------- */
 const hot = window.claude?.hot;
