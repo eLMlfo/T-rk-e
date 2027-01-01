@@ -43,8 +43,57 @@ function fightPage(K) {
     <section><h2>Bütün teknikler</h2><div class="chips">${['Hepsi', ...new Set(FT.map(t => t.g))].map(g => `<button class="chip" data-a="fcat" data-v="${g}" aria-pressed="${g === cat}">${g}</button>`).join('')}</div><div class="cards">${L.map(t => `<button class="card" data-a="ft" data-v="${t.id}"><canvas data-th="${t.id}"></canvas><b>${t.n}</b><span class="mut sm">${t.th_}</span></button>`).join('')}</div></section>
     <section><h2>Kendini koru</h2><ul><li>Boşa tam güç vurma, dirseğin ve dizin yıpranır. %60-70 hız yeter.</li><li>Kolunu ve dizini vuruş sonunda kilitleme.</li><li>Uzun aradan sonra yüksek tekmeyi haftalara yay.</li><li>Kavga için değil kendin için çalış. Diz ve dirsek çok ağır yaralar.</li><li>Ayda bir iki kez salona gidip hocaya baktır, hatan yerleşmesin.</li></ul></section>`;
   }
+  /* ---- hoca videosu: yalnız hareketin olduğu saniyeler, başa sararak ---- */
+  const mmss = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
+  const vk = (id, i) => id + i;
+  const clip = (id, i) => { const c = VID[id][i], o = mt().vt?.[vk(id, i)]; return { v: c[0], s: o ? o[0] : c[1], e: o ? o[1] : c[2], n: c[3], p: c[4], o: !!o }; };
+  const yurl = c => `https://www.youtube.com/watch?v=${c.v}${c.s ? '&t=' + Math.floor(c.s) + 's' : ''}`;
+  const when = c => c.s || c.e ? mmss(c.s) + (c.e ? ' – ' + mmss(c.e) : '') : 'kısa klip, baştan sona';
+  let Y = null;
+  function vidH(id) {
+    if (!VID[id]) return '';
+    if (!NAT) return `<section><h3>Hocadan izle</h3><p class="mut sm">YouTube'da açılır. Uygulamada (APK) burada, kendi kendine başa sararak oynar.</p>${VID[id].map((_, i) => { const c = clip(id, i); return `<a class="item vl" href="${yurl(c)}" target="_blank" rel="noopener"><span><b>${c.n}</b><span class="mut sm">${when(c)}</span></span></a>`; }).join('')}</section>`;
+    return `<div class="vid" id="vid"><div class="vbox"><div id="yt"></div></div><p class="sm mut" id="vst" role="status"></p>
+    <div class="chips">${VID[id].map((c, i) => `<button class="chip" data-a="vc" data-v="${i}" aria-pressed="${!i}">${c[3]}</button>`).join('')}</div>
+    <div class="vbt"><button class="chip" data-a="vslow" aria-pressed="false">Yavaş</button><button class="chip" data-a="vsnd" aria-pressed="false">Sesli</button><button class="chip" data-a="vplay">Durdur</button></div>
+    <details><summary>Yanlış yer mi dönüyor?</summary><p class="sm mut">Hareketin başladığı anda ilkine, bittiği anda ikincisine bas. Aklında tutar.</p><div class="vbt"><button class="chip" data-a="vin">Buradan başlat</button><button class="chip" data-a="vout">Burada bitir</button><button class="chip" data-a="vall">Tamamını aç</button><button class="chip" data-a="vrst">Sıfırla</button></div></details></div>`;
+  }
+  const api = () => window.YT?.Player ? Promise.resolve() : (api.p ||= new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = ok; const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { api.p = null; s.remove(); no(); }; document.head.append(s); setTimeout(() => { if (!window.YT?.Player) { api.p = null; no(); } }, 12000);
+  }));
+  const vmsg = h => { const e = $('#vst'); if (e) e.innerHTML = h; };
+  const vwhen = () => vmsg(`${Y.c.n}, ${when(Y.c)}${Y.c.o ? ' (senin ayarın)' : ''}`);
+  const vlink = c => `<a class="lnk" href="${yurl(c)}" target="_blank" rel="noopener">YouTube'da aç</a>`;
+  function vstop() { if (!Y) return; clearInterval(Y.iv); try { Y.p?.destroy(); } catch {} Y = null; }
+  async function vplay(id, i = 0, bad = 0) {
+    const keep = Y && Y.id === id ? { slow: Y.slow, snd: Y.snd } : { slow: 0, snd: 0 }; vstop();
+    const box = $('#vid'); if (!box) return;
+    const c = clip(id, i), me = Y = { id, i, c, bad, ...keep, t: 0 };
+    box.querySelectorAll('[data-a=vc]').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+    const vb = box.querySelector('.vbox'); vb.classList.toggle('dik', !!c.p); vb.innerHTML = '<div id="yt"></div>'; vmsg('Video açılıyor');
+    try { await api(); } catch { if (Y === me) vmsg('Video açılamadı, interneti kontrol et. ' + vlink(c)); return; }
+    if (Y !== me || !$('#yt')) return;
+    let ready = 0;
+    me.p = new YT.Player('yt', { width: '100%', height: '100%', videoId: c.v,
+      playerVars: { autoplay: 1, mute: me.snd ? 0 : 1, controls: 0, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, disablekb: 1, start: Math.floor(c.s), origin: location.origin },
+      events: {
+        onReady: () => { ready = 1; if (Y !== me) return; if (!me.snd) me.p.mute(); me.p.seekTo(me.c.s, true); me.p.setPlaybackRate(me.slow ? .5 : 1); me.p.playVideo(); vwhen(); },
+        onStateChange: e => { if (Y !== me) return; if (e.data === 0) { me.p.seekTo(me.c.s, true); me.p.playVideo(); } if (e.data === 1 || e.data === 2) { const b = $('[data-a=vplay]'); if (b) b.textContent = e.data === 1 ? 'Durdur' : 'Oynat'; } },
+        onError: () => { if (Y !== me) return; if (bad + 1 < VID[id].length) vplay(id, (i + 1) % VID[id].length, bad + 1); else vmsg('Bu video uygulama içinde açılmıyor. ' + vlink(clip(id, 0))); }
+      } });
+    setTimeout(() => { if (Y === me && !ready) vmsg('Video geç açılıyor. ' + vlink(c)); }, 9000);
+    me.iv = setInterval(() => {
+      if (!$('#vid')) return vstop(); if (!ready || Y !== me) return;
+      const t = me.p.getCurrentTime?.() || 0, n = Date.now();
+      if (n - me.t > 800 && (me.c.e && t >= me.c.e || t < me.c.s - 1.5)) { me.t = n; me.p.seekTo(me.c.s, true); }
+    }, 120);
+  }
+  function vset(s, e) { const k = vk(Y.id, Y.i), m = mt(); m.vt ||= {}; if (s === null) delete m.vt[k]; else m.vt[k] = [Math.round(s * 10) / 10, Math.round(e * 10) / 10]; save('prof'); Y.c = clip(Y.id, Y.i); vwhen(); }
+  const vgo = () => { Y.p.seekTo(Y.c.s, true); Y.p.playVideo(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) try { Y?.p?.pauseVideo(); } catch {} });
   const O = {
-    ft: ({ id }) => { const t = LK(id), a = !!KX[id]; return top(t.n) + K.stage(t) + `<section>${a ? `<p class="box">${t.d}</p>` : `<p class="mut">${t.th_}. ${t.g}.</p>`}<h3>Nasıl yapılır</h3><ol>${t.how.map(x => `<li>${x}</li>`).join('')}</ol></section>${a ? `<section><h3>Kâğıt sana ne söylüyor</h3><p>${t.g}</p></section>` : `<section><h3>Açığın nerede</h3><p>${t.gap}</p></section><section><h3>Arkasından ne gelir</h3><p>${t.nx}</p></section>`}`; },
+    ft: ({ id }) => { const t = LK(id), a = !!KX[id]; const vh = a ? '' : vidH(id), body = `<section>${a ? `<p class="box">${t.d}</p>` : `<p class="mut">${t.th_}. ${t.g}.</p>`}<h3>Nasıl yapılır</h3><ol>${t.how.map(x => `<li>${x}</li>`).join('')}</ol></section>${a ? `<section><h3>Kâğıt sana ne söylüyor</h3><p>${t.g}</p></section>` : `<section><h3>Açığın nerede</h3><p>${t.gap}</p></section><section><h3>Arkasından ne gelir</h3><p>${t.nx}</p></section>`}`; return top(t.n) + (vh && NAT ? vh + body + `<section><h3>3B adamda</h3></section>` + K.stage(t) : K.stage(t) + vh + body); },
     fc: ({ w, i }) => { const c = WKS[w].c[i]; return top('Kombinasyon') + K.stage({ id: 'combo', n: 'Kombinasyon' }, c) + `<section>${c.map((x, k) => ft(x, `${k + 1}. vuruş`)).join('')}</section>`; },
     rd() {
       const q = R.P[R.i], b = R.ph === 'rest', nx = R.P[R.i + (b ? 1 : 0)];
@@ -116,9 +165,17 @@ function fightPage(K) {
     const d = D(key()); d.mt = [...(d.mt || []), m]; saveD(key());
     if (m.r >= 3) { mt().n++; save('prof'); } sel = null; open('fsum', { m }); speak('Eline sağlık');
   }
-  function stop() { clearInterval(iv); R = null; hush(); }
+  function stop() { clearInterval(iv); R = null; hush(); vstop(); }
   const act = {
-    ft(v) { open('ft', { id: v }); }, fc(w, i) { open('fc', { w: +w, i: +i }); },
+    ft(v) { vstop(); open('ft', { id: v }); if (NAT && VID[v]) vplay(v); },
+    vc(v) { if (Y) vplay(Y.id, +v); },
+    vslow(v, w, b) { if (!Y) return; Y.slow = Y.slow ? 0 : 1; b.setAttribute('aria-pressed', !!Y.slow); Y.p?.setPlaybackRate?.(Y.slow ? .5 : 1); },
+    vsnd(v, w, b) { if (!Y) return; Y.snd = Y.snd ? 0 : 1; b.setAttribute('aria-pressed', !!Y.snd); if (Y.snd) Y.p?.unMute?.(); else Y.p?.mute?.(); },
+    vplay() { if (!Y?.p?.getPlayerState) return; if (Y.p.getPlayerState() === 1) Y.p.pauseVideo(); else Y.p.playVideo(); },
+    vin() { if (!Y?.p?.getCurrentTime) return; const t = Y.p.getCurrentTime(); vset(t, Y.c.e > t + .5 ? Y.c.e : 0); toast('Artık buradan başlar'); },
+    vout() { if (!Y?.p?.getCurrentTime) return; const t = Y.p.getCurrentTime(); if (t < Y.c.s + .5) return toast('Başlangıca çok yakın'); vset(Y.c.s, t); vgo(); toast('Artık burada bitip başa sarar'); },
+    vall() { if (!Y?.p?.seekTo) return; vset(0, 0); toast('Sınırları kaldırdım'); },
+    vrst() { if (!Y?.p?.seekTo) return; vset(null); vgo(); toast('İlk haline döndü'); }, fc(w, i) { open('fc', { w: +w, i: +i }); },
     fwk(v) { sel = +v === week() ? null : +v; render(); scrollTo(0, 0); }, fcat(v) { cat = v; render(); },
     fpace(v) { mt().pace = +v; save('prof'); render(); }, fnk() { nk = !noKick(); render(); }, fsus() { mt().sus = mt().sus ? 0 : 1; save('prof'); render(); },
     fses(v, w, b) { mt().ses = mt().ses ? 0 : 1; save('prof'); if (!mt().ses) hush(); else speak('Ses açık'); b.innerHTML = mt().ses ? I.vol : I.mut; b.classList.toggle('on', !R && !!mt().ses); },

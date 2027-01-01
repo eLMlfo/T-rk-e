@@ -122,6 +122,8 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (HOST.equals(u.getHost())) return false;
+                // gömülü hoca videosunun kendi içindeki sayfaları
+                if (!req.isForMainFrame() && "https".equals(u.getScheme())) return false;
                 openExternal(u);
                 return true;
             }

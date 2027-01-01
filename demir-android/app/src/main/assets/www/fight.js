@@ -130,3 +130,29 @@ const A4 = [
 A4.forEach(a => { a.eq = 'bw'; a.s = []; a.th = 1; });
 const KX = Object.fromEntries(A4.map(a => [a.id, a]));
 const LK = id => X[id] || TX[id] || KX[id];
+
+/* ---------- hocaların videoları: [video, başla, bitir (0 = sonuna kadar), ad, dik mi] ---------- */
+const VS = 'Sean Fagan', VB = 'Kru Bird', FG = '640rsP_0WgY', EL = 'mp771sLeuQs';
+const VID = {
+  gar: [[FG, 123, 146, VS], ['sklsNPxGSs0', 0, 0, VB]],
+  adm: [[FG, 154, 178, VS], [FG, 139, 185, VS + ', uzun']],
+  jab: [[FG, 240, 256, VS], ['pvS7R1HfArk', 0, 0, VB], [FG, 185, 256, 'Anlatımı']],
+  dir: [[FG, 332, 345, VS], ['opkRmwKD4nk', 0, 0, VB + ', jab direkt'], [FG, 259, 345, 'Anlatımı']],
+  kro: [[FG, 400, 408, VS], ['HTts3Kk91ew', 0, 0, VB + ', 1-2 kroşe'], [FG, 352, 408, 'Anlatımı']],
+  apa: [['f2aZLEbujCQ', 0, 0, 'Oliver Betts', 1], ['_PyWqJAlndc', 0, 0, VB + ', 1-2 aparkat']],
+  gov: [['WxB0__lG5cQ', 0, 0, 'Oliver Betts', 1], ['EOO2uAmwLpE', 0, 0, 'Liam Harrison']],
+  tep: [[FG, 633, 648, VS], ['Gw_Gf9jRvTM', 0, 0, VB], [FG, 573, 648, 'Anlatımı']],
+  low: [['sc3PZynPie8', 0, 0, 'NightmareTV', 1], ['A6oEzBYaVoo', 0, 0, 'Sam-A'], ['jgp_vzLIX5c', 0, 0, 'Damien Trainor', 1]],
+  gvt: [[FG, 536, 548, VS], ['S2I5O92wXpI', 0, 0, VB], [FG, 413, 548, 'Anlatımı']],
+  swi: [['eAu89AksN7I', 0, 0, 'Damien Trainor', 1], ['-iKFiHNpOGw', 0, 0, VB], ['saN1yQqFdx8', 0, 0, 'Liam Harrison']],
+  kaf: [['ry6ZC7rC6SM', 0, 0, VB], ['T0iRPgZlQBA', 0, 0, VB + ', sol']],
+  duz: [[FG, 793, 804, VS], ['XzXUM6i9Qdw', 0, 0, VB], [FG, 662, 804, 'Anlatımı']],
+  cap: [['iGlyEbd54D4', 40, 93, 'Delp, yavaş çekim'], ['iGlyEbd54D4', 93, 118, 'Delp, hızlı'], ['iGlyEbd54D4', 8, 40, 'Anlatımı']],
+  yat: [[FG, 884, 907, VS], [EL, 92, 129, 'MMA Atlas'], ['fdsiCeQjHUo', 0, 0, VB + ', dirsekler']],
+  yuk: [[EL, 43, 60, 'MMA Atlas'], ['fdsiCeQjHUo', 0, 0, VB + ', dirsekler'], [EL, 25, 85, 'Anlatımı']],
+  asa: [[EL, 161, 178, 'MMA Atlas, 45 derece'], [EL, 136, 178, 'Anlatımı'], ['fdsiCeQjHUo', 0, 0, VB + ', dirsekler']],
+  blo: [[FG, 1018, 1038, VS], ['zFf1grygwhE', 0, 0, VB], [FG, 956, 1065, 'Anlatımı']],
+  sli: [['Nvxy_awRTQg', 0, 0, 'RobertLS', 1], ['fqB_szSOQBk', 182, 244, 'Joe Boobyer']],
+  geri: [['QjYXyjY7OQY', 0, 0, 'World Fitness', 1], ['YD9pekdwezs', 0, 0, VB]],
+  par: [['ETSMHkY7EmQ', 0, 0, 'Austin Liu', 1], ['fqB_szSOQBk', 0, 64, 'Joe Boobyer']]
+};
