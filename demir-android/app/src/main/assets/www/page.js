@@ -35,7 +35,7 @@ function fightPage(K) {
     <button class="btn big" data-a="fgo">Rauntlara başla</button>
     <p class="sm" style="margin-top:12px">${W.t}</p></div>
     <section><h2>Ayar</h2><div class="chips">${PACE.map((n, i) => `<button class="chip" data-a="fpace" data-v="${i}" aria-pressed="${i === m.pace}">${n}</button>`).join('')}</div>
-    <div class="chips"><button class="chip" data-a="fnk" aria-pressed="${noKick()}">Tekmesiz</button><button class="chip" data-a="fsus" aria-pressed="${!!m.sus}">Sessiz, sıçrama yok</button></div>${legDay() ? '<p class="mut sm">Bugün bacak çalıştın, tekme ve dizleri kapattım. İstersen aç.</p>' : ''}</section>
+    <div class="chips"><button class="chip" data-a="fnk" aria-pressed="${noKick()}">Tekmesiz</button><button class="chip" data-a="fsus" aria-pressed="${!!m.sus}">Sessiz</button></div>${legDay() ? '<p class="mut sm">Bugün bacak çalıştın, tekme ve dizleri kapattım. İstersen aç.</p>' : ''}</section>
     <section><h2>Bu haftanın teknikleri</h2>${W.f.map(i => ft(i, TX[i].g)).join('')}</section>
     <section><h2>Kombinasyonlar</h2>${W.c.map((c, i) => `<button class="box cmb" data-a="fc" data-v="${w}" data-w="${i}">${c.map(x => `<span>${short(x)}</span>`).join('')}</button>`).join('')}</section>
     <section><h2>A4 kâğıdıyla çalış</h2><p class="mut sm">Kâğıdın üst kenarını bantla ipe tuttur, kapı kasasına ya da tavana as. Önü ve arkası bir adım boş olsun. Çıplak elle, yarı güçte.</p>${A4.map(a => ft(a.id, a.d)).join('')}</section>

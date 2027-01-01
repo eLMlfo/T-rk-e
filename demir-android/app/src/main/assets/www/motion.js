@@ -29,8 +29,42 @@ const Motion = (() => {
     return o;
   }
   // kareler: ilk kare taban, sonrakiler onu miras alır. d = o kareye varış süresi (sn), l = etiketi
-  function frames(m) { return m.map(f => ({ ...m[0], ...f })); }
+  function frames(m) { if (m.seq) { const T = seqAt(m, 0).T, h = (rec(m.seq[0]).h || 0) * (m.sp || 1); return [0, h, T * .2, T * .4, T * .55].map(x => seqAt(m, x).P); } return m.map(f => ({ ...m[0], ...f })); }
+  /* ---------- hareket kayıtları (CMU Motion Capture) ---------- */
+  const NV = 57, MC = {};
+  function rec(id) {
+    if (MC[id]) return MC[id];
+    const c = MOCAP[id], b = atob(c.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return MC[id] = { ...c, a: new Int16Array(u.buffer), n: u.length / 2 / NV };
+  }
+  function recAt(c, t) {                                     // t: saniye
+    const x = Math.max(0, Math.min(c.n - 1.001, t * c.fps)), i = Math.floor(x), q = x - i, o = new Array(NV);
+    for (let k = 0; k < NV; k++) o[k] = (c.a[i * NV + k] * (1 - q) + c.a[(i + 1) * NV + k] * q) / 16000;
+    return o;
+  }
+  const ovAt = (c, t) => [0, 1].map(s => {                   // kol düzeltmesi: [zaman, ağırlık, hedef, dirsek yönü]
+    const L = c.ov && c.ov[s]; if (!L) return { w: 0, b: [.05, .62, .25], e: [.3, -1, .1] };
+    let i = 0; while (i < L.length - 1 && t > L[i + 1][0]) i++;
+    const A = L[i], Z = L[Math.min(i + 1, L.length - 1)], q = A === Z ? 0 : Math.max(0, Math.min(1, (t - A[0]) / (Z[0] - A[0]))), e = q * q * (3 - 2 * q), m = k => A[k].map((v, j) => lerp(v, Z[k][j], e));
+    return { w: lerp(A[1], Z[1], e), b: m(2), e: m(3) };
+  });
+  const mixP = (A, Z, q) => ({ ...A, C: A.C.map((v, i) => v + (Z.C[i] - v) * q), ov: A.ov.map((o, s) => { const z = Z.ov[s], w = lerp(o.w, z.w, q), k = o.w + z.w > 0 ? z.w * q / (o.w * (1 - q) + z.w * q || 1) : q, m = f => o[f].map((v, i) => lerp(v, z[f][i], k)); return { w, b: m('b'), e: m('e') }; }) });
+  const recP = (id, t) => { const c = rec(id); return { C: recAt(c, t), ov: ovAt(c, t), a: 0, p: [.9, 0], lift: 1, fist: 1, glove: 1 }; };
+  // seq: kayıt adları; aralar yumuşak geçer, sonda gardda bekler
+  function seqAt(ex, time) {
+    const sp = ex.sp || 1, XF = .2, L = ex.seq.map(id => { const c = rec(id); return { id, c, d: (c.n - 1) / c.fps }; }); let T = 0; L.forEach(s => { s.t0 = T; T += s.d - XF; }); T += XF;
+    const H = ex.rest ?? .5, E = T + H; let t = (time / sp) % E;
+    // kâğıt: vuruş anında savrulur, sonra söner
+    let pw = 0; if (ex.x?.paper) { if (ex.x.sway) pw = Math.sin(time * 2.7) * .9; else L.forEach(s => { const k = t - s.t0 - s.c.h; if (k > 0) pw += .75 * Math.exp(-2.4 * k) * Math.cos(7 * k); }); }
+    const x = { ...(ex.x || {}), pw }, out = (P, l) => ({ P: { ...P, ...x }, label: l, T: E * sp });
+    if (t >= T - .02) { const s = L[L.length - 1], q = Math.min(1, (t - T + .02) / Math.min(.35, H * .8)), e = q * q * (3 - 2 * q); return out(mixP(recP(s.id, s.d), recP(L[0].id, 0), e), 'Gard'); }
+    let i = L.length - 1; while (i && t < L[i].t0) i--;
+    const s = L[i], u = t - s.t0; let P = recP(s.id, u), l = (s.c.l || []).reduce((a, [w, n]) => u >= w ? n : a, '');
+    if (i && u < XF) { const p = L[i - 1], q = u / XF; P = mixP(recP(p.id, u + p.d - XF), P, q * q * (3 - 2 * q)); }
+    return out(P, ex.seq.length > 1 ? s.c.n : l);
+  }
   function poseAt(m, time) {
+    if (m.seq) return seqAt(m, time);
     const F = frames(m), n = F.length, D = F.map(f => f.d || 1.4), H = F.map(f => f.hold ?? .25);
     const T = D.reduce((a, b) => a + b, 0) + H.reduce((a, b) => a + b, 0);
     let x = time % T;
@@ -73,38 +107,44 @@ const Motion = (() => {
       return [t([Math.sin(l), Math.cos(a) * k, Math.sin(a) * k]), t([0, -Math.sin(a), Math.cos(a)])];
     };
     const yw = (P.yw || 0) * RAD, yc = yw + (P.tw || 0) * RAD, rl = (P.rl || 0) * RAD;
-    const a = P.a * RAD, a2 = (P.a + (P.c || 0)) * RAD, O = [P.px || 0, P.p[0], P.p[1]], [u, f] = axs(a, yw, rl), [v, g] = axs(a2, yc, rl);
+    const a = P.a * RAD, a2 = (P.a + (P.c || 0)) * RAD, C = P.C, vc = i => [C[i * 3], C[i * 3 + 1], C[i * 3 + 2]], ax2 = i => { const d = norm(vc(i)); return [d, perp(vc(i + 1), d)]; }, O = C ? vc(0) : [P.px || 0, P.p[0], P.p[1]], [u, f] = C ? ax2(1) : axs(a, yw, rl), [v, g] = C ? ax2(3) : axs(a2, yc, rl);
+    const mixA = t => C ? [norm(add(scl(u, 1 - t), v, t)), norm(add(scl(f, 1 - t), g, t))] : axs(a + (a2 - a) * t, yw + (yc - yw) * t, rl);
     const Y = [0, 1, 0], Z = [0, 0, 1];
     BM[0] = mat(HIP0, Y, Z, add(O, u, -.03), u, f);
     let par = BM[0];
-    const chain = (name, j, t) => { const [d, n] = axs(a + (a2 - a) * t, yw + (yc - yw) * t, rl); return par = BM[BI[name]] = mat(j, Y, Z, app(par, j), d, n); };
+    const chain = (name, j, t) => { const [d, n] = mixA(t); return par = BM[BI[name]] = mat(j, Y, Z, app(par, j), d, n); };
     chain('sp1', jj.spine04, .35); chain('sp2', jj.spine03, .7); const CH = chain('chest', jj.spine02, 1);
     // boyun ve baş: eğilirken biraz ileri bak
     const look = (P.hd ?? (P.a > 40 && P.a < 100 ? -28 : 0)) * RAD;
-    { const [d, n] = P.yw === undefined ? axs(a2 + look * .5) : axs(a2 * .6, (yc + (P.hy || 0) * RAD) / 2, rl * .5); par = BM[BI.neck] = mat(jj.neck01, Y, Z, app(CH, jj.neck01), d, n); }
-    { const [d, n] = P.yw === undefined ? axs(a2 + look) : axs(a2 * .3 + .12, (P.hy || 0) * RAD, rl * .25); BM[BI.head] = mat(jj.head, Y, Z, app(par, jj.head), d, n); pts.push([app(BM[BI.head], add(jj.head, [0, .08, .02])), .12]); }
+    { const [d, n] = C ? [norm(add(v, ax2(5)[0], 1)), norm(add(g, ax2(5)[1], 1))] : P.yw === undefined ? axs(a2 + look * .5) : axs(a2 * .6, (yc + (P.hy || 0) * RAD) / 2, rl * .5); par = BM[BI.neck] = mat(jj.neck01, Y, Z, app(CH, jj.neck01), d, n); }
+    { const [d, n] = C ? ax2(5) : P.yw === undefined ? axs(a2 + look) : axs(a2 * .3 + .12, (P.hy || 0) * RAD, rl * .25); BM[BI.head] = mat(jj.head, Y, Z, app(par, jj.head), d, n); pts.push([app(BM[BI.head], add(jj.head, [0, .08, .02])), .12]); }
     pts.push([app(CH, [0, .5, 0]), .15], [O, .13]);
     const M0 = add(O, u, .2);
     const lp = cross(u, f), lc = cross(v, g), B = (x, up, fw) => up <= .2 ? add(add(add(O, lp, x), u, up), f, fw) : add(add(add(M0, lc, x), v, up - .2), g, fw);
     const hands = [], fores = [], wr = [];
     for (const s of [1, -1]) {
-      const sd = s > 0 ? 'L' : 'R', get = k => { const q = s < 0 && P[k + 2] ? P[k + 2] : P[k]; return q && [q[0] * s, q[1], q[2]]; };
+      const sd = s > 0 ? 'L' : 'R', c6 = s > 0 ? 7 : 13, CK = { u: 0, w: 1, t: 2, k: 3, td: 4, kp: 5 }, get = k => { if (C && k in CK) return vc(c6 + CK[k]); const q = s < 0 && P[k + 2] ? P[k + 2] : P[k]; return q && [q[0] * s, q[1], q[2]]; };
       const Jn = k => mir(jj[k + '.L'], s);
       // omuz kuşağı: kol yukarı kalkınca kürek de yükselir
       const c0 = Jn('clavicle'), s0 = Jn('upperarm01'), cW = app(CH, c0), ep = get('ep') || [s * .2, -.2, -1];
       const b = get('b'), h = get('h'), H0 = get('H'), useH = H0 && !(s < 0 && P.h2);
       let Sh = app(CH, s0), tgt = null, ad;
-      if (P.u) ad = norm(get('u')); else { tgt = useH ? H0 : h ? add(Sh, h) : B(...b); ad = norm(sub(tgt, Sh)); }
+      if (P.u || C) ad = norm(get('u')); else { tgt = useH ? H0 : h ? add(Sh, h) : B(...b); ad = norm(sub(tgt, Sh)); }
       const le = len(sub(s0, c0)), el = ss(-.2, 1, dot(ad, v)) * .5 + (P.sh || 0) / le * 1.3, pr = Math.max(-.25, Math.min(.35, dot(ad, g) * .3 - (P.ret || 0)));
       const rot1 = q => rotV(rotV(q, g, el * s), v, -pr * s), chD = q => dirM(CH, q);
       const cv = rot1(chD(sub(s0, c0))); Sh = add(cW, cv);
       BM[BI['clav' + sd]] = mat(c0, sub(s0, c0), Z, cW, cv, rot1(g));
       // kol
       let E, W;
-      if (P.u) { E = add(Sh, norm(get('u')), ARM); W = add(E, norm(get('w')), FORE); } else [E, W] = ik(Sh, tgt, ARM, FORE, ep);
+      const ov = P.ov && P.ov[s > 0 ? 0 : 1];
+      if (C && ov && ov.w > .001) {                         // kayıttaki kolu hedefe doğru çek (gard, dirsek)
+        const e1 = add(Sh, norm(get('u')), ARM), w1 = add(e1, norm(get('w')), FORE), t2 = B(ov.b[0] * s, ov.b[1], ov.b[2]);
+        const pl0 = sub(e1, mid(Sh, w1)), pl1 = add(add(scl(lc, ov.e[0] * s), v, ov.e[1]), g, ov.e[2]);
+        [E, W] = ik(Sh, add(scl(w1, 1 - ov.w), t2, ov.w), ARM, FORE, add(scl(norm(pl0), 1 - ov.w), norm(pl1), ov.w));
+      } else if (P.u || C) { E = add(Sh, norm(get('u')), ARM); W = add(E, norm(get('w')), FORE); } else [E, W] = ik(Sh, tgt, ARM, FORE, ep);
       const e0 = Jn('lowerarm01'), w0 = Jn('wrist'), ua = norm(sub(E, Sh)), fa = norm(sub(W, E));
       const bd = sub(fa, scl(ua, dot(fa, ua)));
-      const poleF = perp(P.u ? (P.bf || Z) : scl(ep, -1), ua), k = ss(.12, .4, len(bd));
+      const poleF = perp(C ? g : P.u ? (P.bf || Z) : scl(ep, -1), ua), k = ss(.12, .4, len(bd));
       const fl = k > .99 ? norm(bd) : norm(add(scl(poleF, 1 - k), len(bd) > .01 ? norm(bd) : poleF, k));
       const d0 = norm(sub(e0, s0)), f0d = norm(sub(w0, e0)), fl0 = perp(f0d, d0);
       const kA = ARM / len(sub(e0, s0)), kF = FORE / len(sub(w0, e0));
@@ -117,13 +157,16 @@ const Motion = (() => {
       // el: barın yönüne göre tutuş. t: baş parmak yönü
       const nF = perp(ua, fa), fxF = len(bd) > .2 ? norm(scl(perp(ua, fa), -1)) : perp(fl, fa);
       let th, hd = fa;
-      const flat = P.flat && (s > 0 || !P.h2);
+      const flat = !C && P.flat && (s > 0 || !P.h2);
       if (flat) { hd = norm(mir(P.flat, s)); th = scl(norm(cross(hd, Y)), s); hd = perp(hd, th); }
       else if (eq === 'bb' || (eq !== 'bw' && !P.one && (P.ax || 'x') === 'x')) th = [P.grip === 'sup' ? s : -s, 0, 0];
       else if (P.one) th = P.oneUp ? norm(add(Z, Y, .0)) : perp(norm(add(scl(v, .6), g)), fa);
       else if (P.ax === 'p') th = norm(cross(fa, X1));
       else if (eq !== 'bw') { const z = [0, 0, 1]; th = dot(z, add(scl(v, .5), g)) >= 0 ? z : scl(z, -1); }
-      else th = norm(get('thumb') || perp(norm(add(v, g)), fa));
+      else if (C) {                                          // yumruk: kol açıldıkça avuç aşağı döner
+        const nt = perp(len(bd) > .2 ? bd : add(v, g, -.3), fa), pr = perp(scl(lc, -s), fa), q = ss(.55, .12, len(bd)) * ss(.2, .7, dot(fa, g));
+        th = norm(add(scl(nt, 1 - q), pr, q));
+      } else th = norm(get('thumb') || perp(norm(add(v, g)), fa));
       if (!flat) hd = len(sub(fa, scl(th, dot(fa, th)))) > .15 ? perp(fa, th) : fa;
       // bilek en çok ~40° kırılsın
       if (dot(hd, fa) < .75 && !flat) hd = norm(add(fa, hd, .9));
@@ -146,7 +189,7 @@ const Motion = (() => {
       }
       pts.push([Sh, .1], [E, .06], [W, .05], [add(W, hd, .15), .05]);
       // bacak
-      const hp0 = Jn('upperleg01'), k0 = Jn('lowerleg01'), a0 = Jn('foot'), Hp = app(BM[0], hp0), kp = get('kp') || [s * .12, 0, 1], fk = (P.t && !(s < 0 && P.t2 === null)) || (s < 0 && P.t2);
+      const hp0 = Jn('upperleg01'), k0 = Jn('lowerleg01'), a0 = Jn('foot'), Hp = app(BM[0], hp0), kp = get('kp') || [s * .12, 0, 1], fk = C || (P.t && !(s < 0 && P.t2 === null)) || (s < 0 && P.t2);
       let K, A;
       if (fk) { K = add(Hp, norm(get('t')), THIGH); A = add(K, norm(get('k')), SHIN); } else [K, A] = ik(Hp, get('f'), THIGH, SHIN, kp);
       const t = norm(sub(K, Hp)), sn = norm(sub(A, K)), bk = sub(sn, scl(t, dot(sn, t))), q = ss(.08, .3, len(bk));
@@ -161,7 +204,7 @@ const Motion = (() => {
       const tdp = len(sub(td, scl(sn, dot(td, sn)))) > .2 ? perp(td, sn) : sf;
       BM[BI['sh2' + sd]] = mat(k0, sd0, Z, K, sn, norm(add(sf, tdp, .6)), kS);
       const toe0 = Jn('toe1-1'), tc0 = [a0[0], toe0[1] + .012, toe0[2]], fd0 = [0, 0, 1];
-      const upF = perp(Math.abs(td[1]) < .3 && (!P.lift || (P.yw !== undefined && A[1] < .17)) ? Y : scl(sn, -1), td);
+      const upF = perp(Math.abs(td[1]) < .3 && (!P.lift || ((C || P.yw !== undefined) && A[1] < .17)) ? Y : scl(sn, -1), td);
       const FM = BM[BI['foot' + sd]] = mat(a0, fd0, Y, A, td, upF);
       BM[BI['ank' + sd]] = mat(a0, sub(sd0, Y), cross(Y, Z), A, sub(sn, upF), cross(upF, td));
       const bl = app(FM, tc0), flo = bl[1] < .07 && td[1] < -.2 ? norm([td[0], 0, td[2]]) : td;
@@ -282,8 +325,8 @@ varying vec3 N,W,R;varying vec2 H;varying float C,T;varying vec2 FB;uniform floa
   const DIST = 5.2, PIT = .17;
   function view(yaw, pit) { const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit); return { r: [c, 0, -s], u: [-s * sp, cp, -c * sp], f: [s * cp, sp, c * cp] }; }
   function bounds(m, ex, V) {
-    const F = frames(m), cen = [0, ex.bench ? .55 : Math.abs(m[0].a) > 60 ? .35 : .85, 0]; let b = [9, 9, -9, -9];
-    F.forEach((f, i) => [f, blend(f, F[(i + 1) % F.length], .5)].forEach(P => { const { pts } = build(P, ex.eq); const L = ex.bench ? pts.concat(BPTS(ex)) : pts; L.forEach(([p, r]) => { const q = sub(p, cen), k = DIST / (DIST - dot(q, V.f)), x = dot(q, V.r) * k, y = dot(q, V.u) * k; b = [Math.min(b[0], x - r), Math.min(b[1], y - r), Math.max(b[2], x + r), Math.max(b[3], y + r)]; }); }));
+    const F = frames(m), cen = [0, ex.bench ? .55 : m[0] && Math.abs(m[0].a) > 60 ? .35 : .85, 0]; let b = [9, 9, -9, -9];
+    F.forEach((f, i) => (f.C ? [f] : [f, blend(f, F[(i + 1) % F.length], .5)]).forEach(P => { const { pts } = build(P, ex.eq); const L = ex.bench ? pts.concat(BPTS(ex)) : pts; L.forEach(([p, r]) => { const q = sub(p, cen), k = DIST / (DIST - dot(q, V.f)), x = dot(q, V.r) * k, y = dot(q, V.u) * k; b = [Math.min(b[0], x - r), Math.min(b[1], y - r), Math.max(b[2], x + r), Math.max(b[3], y + r)]; }); }));
     return { b, cen };
   }
   const BPTS = ex => bench(ex.bench).flatMap(q => q.box ? [[q.c, .1], [add(q.c, q.az, q.h[2]), .06], [add(q.c, q.az, -q.h[2]), .06]] : [[q.A, .03], [q.B, .03]]);
@@ -319,7 +362,7 @@ varying vec3 N,W,R;varying vec2 H;varying float C,T;varying vec2 FB;uniform floa
     gl.viewport(0, 0, W, Hh); gl.enable(3089); gl.scissor(0, 0, cvG.width, cvG.height); gl.clearColor(0, 0, 0, 0); gl.clear(16640);
     // zemin
     gl.useProgram(PF); offA(); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.bindBuffer(34962, bufs.q); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, 5126, false, 0, 0); gl.uniformMatrix4fv(PF.u.V, false, MV); gl.uniform4f(PF.u.a, 0, 0, R, R); gl.enable(3042); gl.blendFunc(1, 771);
-    const lie = Math.abs(ex.m[0].a) > 60 || ex.bench; gl.uniform1f(PF.u.mode, 1); gl.uniform4f(PF.u.m, -.42, lie ? -1 : -.7, .42, lie ? 1 : .7); gl.drawArrays(5, 0, 4);
+    const lie = (ex.m[0] && Math.abs(ex.m[0].a) > 60) || ex.bench; gl.uniform1f(PF.u.mode, 1); gl.uniform4f(PF.u.m, -.42, lie ? -1 : -.7, .42, lie ? 1 : .7); gl.drawArrays(5, 0, 4);
     gl.uniform1f(PF.u.mode, 0); gl.uniform4f(PF.u.m, -R, -R, R, R); gl.drawArrays(5, 0, 4); gl.disable(3042);
     gl.enable(2929); body(PB, MV); eqp(PE, MV);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, Hh); ctx.drawImage(cvG, 0, cvG.height - Hh, W, Hh, 0, 0, W, Hh);

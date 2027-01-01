@@ -240,7 +240,7 @@ function mount(root) {
   player?.stop(); player = null;
   const c = root.querySelector('[data-pl]');
   const cmb = c?.dataset.c && combo(c.dataset.c.split('.'));
-  if (c) player = new Motion.Player(c, cmb || LK(c.dataset.pl), { fix: c.dataset.fix ? [-.62, -.06, .62, 1.9] : 0, onLabel: t => { const l = root.querySelector('#lab'); if (l) l.textContent = t; } });
+  if (c) player = new Motion.Player(c, cmb || LK(c.dataset.pl), { fix: c.dataset.fix ? [-.92, -.06, .92, 1.93] : 0, onLabel: t => { const l = root.querySelector('#lab'); if (l) l.textContent = t; } });
   const mp = root.querySelector('[data-map]');
   if (mp) { const ms = muscles(mp.dataset.map); player = new Motion.Player(mp, { ...POSE, p: ms, s: [] }, { yaw: ms.includes('sirt') || ms.includes('arkabacak') ? 3.6 : .35, spin: .32, fix: [-.47, -.12, .47, 1.84] }); }
   requestAnimationFrame(() => thumbs(root));
@@ -380,7 +380,7 @@ const A = {
   madd(i, j) { const m = menu(i); addFood(j === 'all' ? m.flatMap(a => a[1]) : m[j][1], j === 'all' ? 'Tüm gün eklendi' : m[j][0] + ' eklendi'); },
   pl(w, d) { const p = S.prof.pl; p[w] = Math.max(0, Math.min(40, (p[w] || 0) + +d)); $(`[id="pl${w}"]`).textContent = p[w]; if (S.prof.t) save('prof'); }
 };
-const FP = fightPage({ $, I, S: () => S, save, D, saveD, key, toast, open, close: closeOv, render, top, NAT, pad, stage, tools, bars, player: () => player, show(ex, yaw) { if (!player) return; player.ex = ex; player.t = .25; player.yaw = player.touched ? player.yaw : yaw ?? .8; player.cache = player.cache.fix ? { fix: player.cache.fix } : {}; } });
+const FP = fightPage({ $, I, S: () => S, save, D, saveD, key, toast, open, close: closeOv, render, top, NAT, pad, stage, tools, bars, player: () => player, show(ex, yaw) { if (!player) return; player.ex = ex; player.t = 0; player.yaw = player.touched ? player.yaw : yaw ?? .8; player.cache = player.cache.fix ? { fix: player.cache.fix } : {}; } });
 Object.assign(O, FP.O); Object.assign(A, FP.act);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b.dataset.w, b); });
 document.addEventListener('input', e => {
