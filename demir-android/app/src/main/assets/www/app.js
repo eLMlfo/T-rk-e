@@ -10,7 +10,7 @@ const shift = (k, n) => { const d = day0(k); d.setDate(d.getDate() + n); return 
 const fmt = k => k === key() ? 'Bugün' : k === shift(key(), -1) ? 'Dün' : day0(k).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' });
 const copy = o => JSON.parse(JSON.stringify(o));
 const ic = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const I = { b: ic('<path d="M3 12h18M6 7v10M9 5v14M15 5v14M18 7v10"/>'), h: ic('<circle cx="12" cy="4.5" r="2"/><path d="M4 9h16M12 9v6M12 15l-4 6M12 15l4 6"/>'), y: ic('<path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21V3c-3 1-4 5-4 9h4"/>'), g: ic('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'), ok: ic('<path d="M5 13l5 5L20 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), up: ic('<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>'), li: ic('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'), q: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), rot: ic('<path d="M3 12c0-2.500 4-4.500 9-4.500s9 2 9 4.500-4 4.500-9 4.500M14 13l-3 3.500 3 3.500"/>'), set: ic('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>') };
+const I = { b: ic('<path d="M3 12h18M6 7v10M9 5v14M15 5v14M18 7v10"/>'), h: ic('<circle cx="12" cy="4.5" r="2"/><path d="M4 9h16M12 9v6M12 15l-4 6M12 15l4 6"/>'), y: ic('<path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21V3c-3 1-4 5-4 9h4"/>'), g: ic('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'), ok: ic('<path d="M5 13l5 5L20 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), f: ic('<path d="M7 20v-5c-2-1-3-3-3-5.500C4 6 6.500 4 10 4h3c3.500 0 5 2 5 5v2c0 2-.8 3-2 4v5zM7 17h9M9 11h4.500a2 2 0 0 0 0-4"/>'), vol: ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/>'), mut: ic('<path d="M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4"/>'), up: ic('<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>'), li: ic('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'), q: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), rot: ic('<path d="M3 12c0-2.500 4-4.500 9-4.500s9 2 9 4.500-4 4.500-9 4.500M14 13l-3 3.500 3 3.500"/>'), set: ic('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>') };
 
 /* ---------- kayıt: telefonda + hesapta ---------- */
 const DEF = { t: 0, sex: 'e', age: 0, cm: 0, kg: 0, goal: 'kas', act: 1.55, lv: 'tec', cyc: 0, days: 5, bar: 7, db: 1.5, pl: { 1.25: 4, 2.5: 4, 5: 4 }, last: '', own: [] };
@@ -117,7 +117,7 @@ const mins = w => Math.round(w.e.reduce((a, [id, n]) => a + n * (X[id].rest + 45
 
 /* ---------- ekranlar ---------- */
 let tab = 'bugun', ov = null, player = null, fday = key(), grp = 'Hepsi', pick = null, gex = null, q = '';
-const TABS = [['bugun', 'Bugün', I.b], ['hareketler', 'Hareketler', I.h], ['beslenme', 'Beslenme', I.y], ['gelisim', 'Gelişim', I.g]];
+const TABS = [['bugun', 'Bugün', I.b], ['hareketler', 'Hareketler', I.h], ['dovus', 'Dövüş', I.f], ['beslenme', 'Beslenme', I.y], ['gelisim', 'Gelişim', I.g]];
 const unit = e => e.time ? 'sn' : 'tekrar';
 const rng = (e, a, b) => `${a}-${b} ${unit(e)}`;
 const itemH = (id, sub, extra = '', a = 'ex') => `<button class="item" data-a="${a}" data-v="${id}"><canvas data-th="${id}"></canvas><span><b>${X[id].n}</b><span class="mut sm">${sub}</span></span>${extra}</button>`;
@@ -142,6 +142,7 @@ const V = {
     <section><div class="chips">${G.map(g => `<button class="chip" data-a="grp" data-v="${g}" aria-pressed="${g === grp}">${g}</button>`).join('')}</div>
     <div class="cards">${L.map(e => `<button class="card" data-a="ex" data-v="${e.id}"><canvas data-th="${e.id}"></canvas><b>${e.n}</b><span class="mut sm">${EQ[e.eq]}, ${MUS[e.p[0]]}</span></button>`).join('')}</div></section>`;
   },
+  dovus: () => FP.view(),
   beslenme() {
     const T = target(), d = S.days[fday] || { food: [], water: 0 }, s = sum(d.food), left = T.k - s.k;
     const m = (n, v, t) => `<div><div class="row sm" style="justify-content:space-between"><span>${n}</span><b>${nf(v, 0)} / ${t} g</b></div><div class="bar"><i style="width:${Math.min(100, v / t * 100)}%"></i></div></div>`;
@@ -186,7 +187,7 @@ function menu(i) {
 }
 const top = (t, a = 'close') => `<div class="row" style="padding:calc(10px + var(--st)) 0 10px"><h2 class="gr">${t}</h2><button class="sq" data-a="${a}" aria-label="Kapat">${I.x}</button></div>`;
 const tools = `<div class="tools"><button class="rb" data-a="view" aria-label="Başka açıdan göster">${I.rot}</button><button class="rb" data-a="slow" aria-label="Yavaş oynat">½×</button></div>`;
-const stage = e => `<div class="hero stg"><canvas class="st" style="height:320px" data-pl="${e.id}" aria-label="${e.n} animasyonu"></canvas>${tools}<p id="lab"></p></div>`;
+const stage = (e, c) => `<div class="hero stg"><canvas class="st" style="height:320px" data-pl="${e.id}" ${c ? `data-c="${c.join('.')}"` : ''} aria-label="${e.n} animasyonu"></canvas>${tools}<p id="lab"></p></div>`;
 const about = e => `<section><h3>Nasıl yapılır</h3><ol>${e.how.map(x => `<li>${x}</li>`).join('')}</ol></section><section><h3>Sık yapılan hata</h3><ul>${e.err.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
 const O = {
   ex: ({ id }) => { const e = X[id], l = lastOf(id); return top(e.n) + stage(e) + `<section><p>${EQ[e.eq]}. Asıl çalışan: ${e.p.map(m => MUS[m]).join(', ')}.${e.s.length ? ' Yardımcı: ' + e.s.map(m => MUS[m]).join(', ') + '.' : ''}</p>${l ? `<p class="mut">Son yaptığın (${fmt(l.k)}): ${l.s.map(s => (s.kg ? nf(s.kg) + '×' : '') + s.r).join(', ')}</p>` : ''}</section>` + about(e) + (e.alt.length ? `<section><h3>Yerine yapabileceklerin</h3>${e.alt.map(a => itemH(a, EQ[X[a].eq])).join('')}</section>` : ''); },
@@ -233,12 +234,13 @@ const low = s => s.toLocaleLowerCase('tr');
 const flist = () => { const L = allF().map((f, i) => [f, i]).filter(([f]) => low(f.n).includes(low(q.trim()))); return L.map(([f, i]) => `<button class="row" style="width:100%;text-align:left;border-bottom:1px solid var(--line);padding:8px 0" data-a="fadd" data-v="${i}"><span class="gr"><b style="font-weight:600">${esc(f.n)}</b><br><span class="mut sm">${esc(f.u)}, ${nf(f.k, 0)} kcal, ${nf(f.p, 0)} g protein</span></span><span class="sq">+</span></button>`).join('') || '<p class="mut">Bulunamadı. Aşağıdan kendin ekleyebilirsin.</p>'; };
 
 // küçük resimler ekrana yaklaşınca çizilir
-const seen = new IntersectionObserver(L => L.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); Motion.thumb(e.target, X[e.target.dataset.th]); } }), { rootMargin: '300px' });
+const seen = new IntersectionObserver(L => L.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); Motion.thumb(e.target, LK(e.target.dataset.th)); } }), { rootMargin: '300px' });
 const thumbs = root => root.querySelectorAll('[data-th]').forEach(c => seen.observe(c));
 function mount(root) {
   player?.stop(); player = null;
   const c = root.querySelector('[data-pl]');
-  if (c) player = new Motion.Player(c, X[c.dataset.pl], { onLabel: t => { const l = root.querySelector('#lab'); if (l) l.textContent = t; } });
+  const cmb = c?.dataset.c && combo(c.dataset.c.split('.'));
+  if (c) player = new Motion.Player(c, cmb || LK(c.dataset.pl), { fix: c.dataset.fix ? [-.62, -.06, .62, 1.9] : 0, onLabel: t => { const l = root.querySelector('#lab'); if (l) l.textContent = t; } });
   const mp = root.querySelector('[data-map]');
   if (mp) { const ms = muscles(mp.dataset.map); player = new Motion.Player(mp, { ...POSE, p: ms, s: [] }, { yaw: ms.includes('sirt') || ms.includes('arkabacak') ? 3.6 : .35, spin: .32, fix: [-.47, -.12, .47, 1.84] }); }
   requestAnimationFrame(() => thumbs(root));
@@ -249,10 +251,10 @@ function render() {
 }
 function open(v, o = {}, keep) {
   const y = keep ? $('.sheet')?.scrollTop : 0;
-  ov = { v, ...o }; $('#ov').innerHTML = `<div class="sheet ${v === 'wo' ? 'work' : ''}" role="dialog" aria-modal="true"><div>${O[v](o)}</div></div>`;
-  document.body.style.overflow = 'hidden'; $('.sheet').scrollTop = y || 0; mount($('#ov')); try { NAT?.keepOn(v === 'wo'); } catch {} bars();
+  ov = { v, ...o }; $('#ov').innerHTML = `<div class="sheet ${v === 'wo' || v === 'rd' ? 'work' : ''}" role="dialog" aria-modal="true"><div>${O[v](o)}</div></div>`;
+  document.body.style.overflow = 'hidden'; $('.sheet').scrollTop = y || 0; mount($('#ov')); try { NAT?.keepOn(v === 'wo' || v === 'rd'); } catch {} bars();
 }
-function closeOv() { closeBs(); try { NAT?.keepOn(false); } catch {} ov = null; bars(); $('#ov').innerHTML = ''; document.body.style.overflow = ''; render(); }
+function closeOv() { closeBs(); FP.stop(); try { NAT?.keepOn(false); } catch {} ov = null; bars(); $('#ov').innerHTML = ''; document.body.style.overflow = ''; render(); }
 let tt; function toast(t, undo) { $('#toast').innerHTML = `<div class="toast"><span>${esc(t)}</span>${undo ? '<button>Geri al</button>' : '<span></span>'}</div>`; if (undo) $('#toast button').onclick = () => { undo(); $('#toast').innerHTML = ''; }; clearTimeout(tt); tt = setTimeout(() => $('#toast').innerHTML = '', undo ? 4500 : 2200); }
 
 /* ---------- alttan açılan ---------- */
@@ -276,7 +278,7 @@ function rest(sec, pr) {
   const f = () => { const ms = restEnd - Date.now(), q = Math.ceil(ms / 1000); if (q <= 0) { noRest(1); beep(); return; } $('#rs').textContent = Math.floor(q / 60) + ':' + pad(q % 60); $('#rc').style.strokeDasharray = Math.min(100, ms / 10 / restTot) + ' 100'; };
   f(); rt = setInterval(f, 250); bars();
 }
-const bars = () => { try { NAT?.bars(resting && !$('#rbx')?.classList.contains('mini') ? true : !!ov && !/^(wo)$/.test(ov.v) && !ov.first && matchMedia('(prefers-color-scheme:light)').matches); } catch {} };
+const bars = () => { try { NAT?.bars(resting && !$('#rbx')?.classList.contains('mini') ? true : !!ov && !/^(wo|rd)$/.test(ov.v) && !ov.first && matchMedia('(prefers-color-scheme:light)').matches); } catch {} };
 function noRest(end) { clearInterval(rt); resting = 0; $('#rest').innerHTML = ''; bars(); if (!end) try { NAT?.rest(0); } catch {} }
 
 /* ---------- güncelleme (APK) ---------- */
@@ -296,7 +298,7 @@ function updB() { const b = $('#updb'); if (b) b.innerHTML = UPD ? `<button clas
 window.onUpdateProgress = p => { updMsg = p < 0 ? '' : p >= 100 ? 'İndi, açılan ekranda Güncelle de' : `İndiriliyor, %${p}`; updB(); const u = $('#ust'); if (u) u.textContent = updMsg || 'İndirilemedi, tekrar dene'; if (p < 0) toast('İndirilemedi, tekrar dene'); };
 window.toastFromApp = m => toast(m);
 addEventListener('appresume', () => { if (updMsg.startsWith('İndi,')) updMsg = ''; check(); });
-window.onBack = () => { if (bs) closeBs(); else if (resting && !$('#rbx').classList.contains('mini')) A.rmin(); else if (ov && !ov.first) closeOv(); else if (!ov && tab !== 'bugun') A.tab('bugun'); else return false; return true; };
+window.onBack = () => { if (bs) closeBs(); else if (resting && !$('#rbx').classList.contains('mini')) A.rmin(); else if (ov?.v === 'rd') A.fend(); else if (ov && !ov.first) closeOv(); else if (!ov && tab !== 'bugun') A.tab('bugun'); else return false; return true; };
 
 /* ---------- işlemler ---------- */
 const mk = ([id, n, lo, hi, tq, ss]) => { const a = advise(id, lo, hi); return { id, lo, hi, tq: tq || '', ss: ss || 0, s: Array.from({ length: nsets(n) }, () => ({ kg: a.kg, r: a.r, ok: 0 })) }; };
@@ -368,7 +370,7 @@ const A = {
   food() { closeOv(); A.tab('beslenme'); }, hist(k, i) { open('sum', { w: S.days[k].wo[i], d: { k, i } }); },
   delw(k, i) { const [w] = S.days[k].wo.splice(i, 1); saveD(k); closeOv(); toast('Silindi', () => { S.days[k].wo.splice(i, 0, w); saveD(k); render(); }); },
   rst(v) { if (v === '0') noRest(); else { restEnd += v * 1000; restTot = Math.max(15, restTot + +v); natRest(); } },
-  view() { const p = player; p.vi = ((p.vi || 0) + 1) % 4; p.yaw = [p.ex.yaw ?? .9, 0, 1.57, 3.14][p.vi]; p.paint(); },
+  view() { const p = player; p.touched = 1; p.vi = ((p.vi || 0) + 1) % 4; p.yaw = [p.ex.yaw ?? .9, 0, 1.57, 3.14][p.vi]; p.paint(); },
   slow(v, w, b) { player.speed = player.speed === 1 ? .4 : 1; b.classList.toggle('on', player.speed !== 1); },
   fd(v) { const n = shift(fday, +v); if (n <= key()) { fday = n; render(); } },
   add() { q = ''; open('add'); }, fadd(v) { const f = allF()[v]; addFood([f], f.n + ' eklendi'); },
@@ -378,6 +380,8 @@ const A = {
   madd(i, j) { const m = menu(i); addFood(j === 'all' ? m.flatMap(a => a[1]) : m[j][1], j === 'all' ? 'Tüm gün eklendi' : m[j][0] + ' eklendi'); },
   pl(w, d) { const p = S.prof.pl; p[w] = Math.max(0, Math.min(40, (p[w] || 0) + +d)); $(`[id="pl${w}"]`).textContent = p[w]; if (S.prof.t) save('prof'); }
 };
+const FP = fightPage({ $, I, S: () => S, save, D, saveD, key, toast, open, close: closeOv, render, top, NAT, pad, stage, tools, bars, player: () => player, show(ex, yaw) { if (!player) return; player.ex = ex; player.t = .25; player.yaw = player.touched ? player.yaw : yaw ?? .8; player.cache = player.cache.fix ? { fix: player.cache.fix } : {}; } });
+Object.assign(O, FP.O); Object.assign(A, FP.act);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b.dataset.w, b); });
 document.addEventListener('input', e => {
   const t = e.target;

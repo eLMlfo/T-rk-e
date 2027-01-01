@@ -17,6 +17,7 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -57,6 +58,8 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private PowerManager.WakeLock wake;
+    private TextToSpeech tts;
+    private volatile boolean ttsOk;
 
     private float insTop, insBottom;
     private String pendingSave;
@@ -143,6 +146,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        startTts("com.google.android.tts");
         web.loadUrl(START);
     }
 
@@ -160,6 +164,20 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         release();
     };
+
+    /** Dövüş rauntlarında komutları Türkçe söyler. Google sesi varsa onu, yoksa telefonunkini kullanır. */
+    private void startTts(final String engine) {
+        TextToSpeech.OnInitListener l = status -> ui.post(() -> {
+            int q = TextToSpeech.ERROR;
+            try { if (status == TextToSpeech.SUCCESS) q = tts.setLanguage(new java.util.Locale("tr", "TR")); } catch (Exception ignored) {}
+            if (status == TextToSpeech.SUCCESS && q >= 0) { ttsOk = true; return; }
+            if (engine != null) {
+                try { tts.shutdown(); } catch (Exception ignored) {}
+                startTts(null);
+            }
+        });
+        try { tts = engine == null ? new TextToSpeech(this, l) : new TextToSpeech(this, l, engine); } catch (Exception ignored) {}
+    }
 
     private void release() {
         try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) {}
@@ -294,6 +312,20 @@ public class MainActivity extends Activity {
     // ---------- JavaScript köprüsü ----------
 
     private class Bridge {
+        @JavascriptInterface
+        public boolean speak(String text, float rate) {
+            if (!ttsOk || text == null) return false;
+            try {
+                tts.setSpeechRate(rate <= 0 ? 1f : rate);
+                return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "d") == TextToSpeech.SUCCESS;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            try { if (tts != null) tts.stop(); } catch (Exception ignored) {}
+        }
+
         /** ms sonra çal; 0 iptal eder. */
         @JavascriptInterface
         public void rest(final int ms) {
@@ -400,6 +432,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { if (tts != null) tts.shutdown(); } catch (Exception ignored) {}
         ui.removeCallbacks(restDone);
         release();
         super.onDestroy();

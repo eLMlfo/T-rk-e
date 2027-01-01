@@ -67,21 +67,25 @@ const Motion = (() => {
   const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
   function build(P, eq) {
-    const BM = new Array(NB), pts = [], G = [];
-    const axs = a => [[0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]];
-    const a = P.a * RAD, a2 = (P.a + (P.c || 0)) * RAD, O = [0, P.p[0], P.p[1]], [u, f] = axs(a), [v, g] = axs(a2);
+    const BM = new Array(NB), pts = [], G = [], cylG = [];
+    const axs = (a, w = 0, l = 0) => {                     // a: öne eğilme, w: dönüş, l: yana yatma
+      const c = Math.cos(w), q = Math.sin(w), t = p => [p[0] * c + p[2] * q, p[1], -p[0] * q + p[2] * c], k = Math.cos(l);
+      return [t([Math.sin(l), Math.cos(a) * k, Math.sin(a) * k]), t([0, -Math.sin(a), Math.cos(a)])];
+    };
+    const yw = (P.yw || 0) * RAD, yc = yw + (P.tw || 0) * RAD, rl = (P.rl || 0) * RAD;
+    const a = P.a * RAD, a2 = (P.a + (P.c || 0)) * RAD, O = [P.px || 0, P.p[0], P.p[1]], [u, f] = axs(a, yw, rl), [v, g] = axs(a2, yc, rl);
     const Y = [0, 1, 0], Z = [0, 0, 1];
     BM[0] = mat(HIP0, Y, Z, add(O, u, -.03), u, f);
     let par = BM[0];
-    const chain = (name, j, t) => { const [d, n] = axs(a + (a2 - a) * t); return par = BM[BI[name]] = mat(j, Y, Z, app(par, j), d, n); };
+    const chain = (name, j, t) => { const [d, n] = axs(a + (a2 - a) * t, yw + (yc - yw) * t, rl); return par = BM[BI[name]] = mat(j, Y, Z, app(par, j), d, n); };
     chain('sp1', jj.spine04, .35); chain('sp2', jj.spine03, .7); const CH = chain('chest', jj.spine02, 1);
     // boyun ve baş: eğilirken biraz ileri bak
     const look = (P.hd ?? (P.a > 40 && P.a < 100 ? -28 : 0)) * RAD;
-    { const [d, n] = axs(a2 + look * .5); par = BM[BI.neck] = mat(jj.neck01, Y, Z, app(CH, jj.neck01), d, n); }
-    { const [d, n] = axs(a2 + look); BM[BI.head] = mat(jj.head, Y, Z, app(par, jj.head), d, n); pts.push([app(BM[BI.head], add(jj.head, [0, .08, .02])), .12]); }
+    { const [d, n] = P.yw === undefined ? axs(a2 + look * .5) : axs(a2 * .6, (yc + (P.hy || 0) * RAD) / 2, rl * .5); par = BM[BI.neck] = mat(jj.neck01, Y, Z, app(CH, jj.neck01), d, n); }
+    { const [d, n] = P.yw === undefined ? axs(a2 + look) : axs(a2 * .3 + .12, (P.hy || 0) * RAD, rl * .25); BM[BI.head] = mat(jj.head, Y, Z, app(par, jj.head), d, n); pts.push([app(BM[BI.head], add(jj.head, [0, .08, .02])), .12]); }
     pts.push([app(CH, [0, .5, 0]), .15], [O, .13]);
     const M0 = add(O, u, .2);
-    const B = (x, up, fw) => up <= .2 ? add(add([x, O[1], O[2]], u, up), f, fw) : add(add([x, M0[1], M0[2]], v, up - .2), g, fw);
+    const lp = cross(u, f), lc = cross(v, g), B = (x, up, fw) => up <= .2 ? add(add(add(O, lp, x), u, up), f, fw) : add(add(add(M0, lc, x), v, up - .2), g, fw);
     const hands = [], fores = [], wr = [];
     for (const s of [1, -1]) {
       const sd = s > 0 ? 'L' : 'R', get = k => { const q = s < 0 && P[k + 2] ? P[k + 2] : P[k]; return q && [q[0] * s, q[1], q[2]]; };
@@ -134,6 +138,12 @@ const Motion = (() => {
       BM[BI['la2' + sd]] = mat(e0, f0d, nE0, E, fa, tws(.8), kF);
       const pn = scl(cross(hd, th), s);
       hands.push(add(add(W, hd, .088), pn, .032)); fores.push(hd); wr.push(W);
+      if (P.glove) {
+        const at = (x, y) => add(add(W, hd, x), pn, y);
+        G.push({ A: at(-.055, 0), B: at(.17, .014), rad: .062, m: 'glo', pr: [[0, 0, -1, 0], [0, .044, -.6, .8], [.03, .047, 0, 1], [.062, .043, 0, 1], [.085, .05, -.5, .85], [.12, .062, -.2, 1], [.155, .065, .1, 1], [.185, .058, .5, .85], [.21, .04, .8, .6], [.224, .018, 1, .25], [.226, 0, 1, 0]] });
+        const q = add(at(.045, .03), th, .038); G.push({ A: q, B: add(add(q, hd, .07), pn, .012), rad: .022, m: 'glo', pr: [[0, 0, -1, 0], [.004, .014, -.7, .7], [.016, .022, -.2, 1], [.05, .023, .1, 1], [.066, .016, .6, .8], [.073, 0, 1, 0]] });
+        cylG.push([at(-.05, 0), at(-.008, .002)]);
+      }
       pts.push([Sh, .1], [E, .06], [W, .05], [add(W, hd, .15), .05]);
       // bacak
       const hp0 = Jn('upperleg01'), k0 = Jn('lowerleg01'), a0 = Jn('foot'), Hp = app(BM[0], hp0), kp = get('kp') || [s * .12, 0, 1], fk = (P.t && !(s < 0 && P.t2 === null)) || (s < 0 && P.t2);
@@ -151,13 +161,15 @@ const Motion = (() => {
       const tdp = len(sub(td, scl(sn, dot(td, sn)))) > .2 ? perp(td, sn) : sf;
       BM[BI['sh2' + sd]] = mat(k0, sd0, Z, K, sn, norm(add(sf, tdp, .6)), kS);
       const toe0 = Jn('toe1-1'), tc0 = [a0[0], toe0[1] + .012, toe0[2]], fd0 = [0, 0, 1];
-      const upF = perp(Math.abs(td[1]) < .3 && !P.lift ? Y : scl(sn, -1), td);
+      const upF = perp(Math.abs(td[1]) < .3 && (!P.lift || (P.yw !== undefined && A[1] < .17)) ? Y : scl(sn, -1), td);
       const FM = BM[BI['foot' + sd]] = mat(a0, fd0, Y, A, td, upF);
       BM[BI['ank' + sd]] = mat(a0, sub(sd0, Y), cross(Y, Z), A, sub(sn, upF), cross(upF, td));
       const bl = app(FM, tc0), flo = bl[1] < .07 && td[1] < -.2 ? norm([td[0], 0, td[2]]) : td;
       BM[BI['toe' + sd]] = mat(tc0, fd0, Y, bl, flo, flo === td ? upF : Y);
       pts.push([Hp, .12], [K, .07], [A, .06], [add(bl, td, .07), .04]);
     }
+    cylG.forEach(([A, B]) => G.push({ A, B, rad: .05, m: 'rub', bev: .004 }));
+    if (P.paper) { const [x, y, z] = P.paper, w = P.pw || 0; G.push({ box: 1, c: [x, y, z + Math.sin(w) * .14], h: [.105, .148, .0025], r: .002, m: 'pap', ax: [1, 0, 0], ay: [0, Math.cos(w), -Math.sin(w)], az: [0, Math.sin(w), Math.cos(w)] }); G.push({ A: [x, y + .14, z], B: [x, y + .5, z], rad: .003, m: 'pap' }); pts.push([[x, y + .16, z], .1]); }
     // ---- ekipman: [tür, A, B, yarıçap, renk]
     const cyl = (A, B, rad, m, bev) => { G.push({ A, B, rad, m, bev }); };
     if (eq === 'bb') {
@@ -169,7 +181,7 @@ const Motion = (() => {
       if (P.one) { const d = P.oneUp || norm(add(fores[0], fores[1])), c = mid(hands[0], hands[1]); one(P.oneUp ? add(c, [0, -.085, 0]) : add(c, d, .05), d); }
       else hands.forEach((h, i) => { if (eq === 'db1' && i === 0) return; one(h, P.ax === 'p' ? norm(cross(fores[i], X1)) : P.ax === 'z' ? [0, 0, 1] : X1); });
     }
-    G.forEach(q => { const d = norm(sub(q.B, q.A)); pts.push([q.A, q.rad * Math.sqrt(1 - Math.max(...d.map(Math.abs)) ** 2 * .9)], [q.B, q.rad]); });
+    G.forEach(q => { if (q.box) return; const d = norm(sub(q.B, q.A)); pts.push([q.A, q.rad * Math.sqrt(1 - Math.max(...d.map(Math.abs)) ** 2 * .9)], [q.B, q.rad]); });
     return { BM, G, pts, hands };
   }
 
@@ -230,7 +242,7 @@ varying vec3 N,W,R;varying vec2 H;varying float C,T;varying vec2 FB;uniform floa
     const fb = gl.createFramebuffer(); gl.bindFramebuffer(36160, fb); gl.framebufferTexture2D(36160, 36064, 3553, tx, 0); gl.bindFramebuffer(36160, null); sh = { tx, fb };
     return true;
   }
-  const COL = { steel: [.72, .75, .80], rub: [.085, .09, .11], yel: [.95, .66, .06], pad: [.13, .14, .18], frame: [.80, .14, .10] };
+  const COL = { steel: [.72, .75, .80], rub: [.085, .09, .11], yel: [.95, .66, .06], pad: [.13, .14, .18], frame: [.80, .14, .10], glo: [.95, .66, .06], pap: [1, 1, 1] };
   // silindir ve yuvarlak köşeli kutu, köşe başına konum+normal+renk
   const SEG = 28;
   function mesh(G) {
@@ -239,7 +251,7 @@ varying vec3 N,W,R;varying vec2 H;varying float C,T;varying vec2 FB;uniform floa
       const c = COL[g.m];
       if (g.box) { box(g, c, v); continue; }
       const ax = norm(sub(g.B, g.A)), L = len(sub(g.B, g.A)), e1 = norm(cross(ax, Math.abs(ax[1]) > .9 ? X1 : [0, 1, 0])), e2 = cross(ax, e1), b = g.bev || 0, n = g.rad > .05 ? SEG : 14;
-      const pr = b ? [[0, 0, -1, 0], [0, g.rad * .30, -1, 0], [b * .7, g.rad * .36, -1, 0], [b * .7, g.rad * .78, -1, 0], [0, g.rad * .84, -1, 0], [0, g.rad - b, -.9, .4], [b, g.rad, -.3, 1], [L - b, g.rad, .3, 1], [L, g.rad - b, .9, .4], [L, g.rad * .84, 1, 0], [L - b * .7, g.rad * .78, 1, 0], [L - b * .7, g.rad * .36, 1, 0], [L, g.rad * .3, 1, 0], [L, 0, 1, 0]] : [[0, 0, -1, 0], [0, g.rad, -1, 0], [0, g.rad, 0, 1], [L, g.rad, 0, 1], [L, g.rad, 1, 0], [L, 0, 1, 0]];
+      const pr = g.pr ? g.pr : b ? [[0, 0, -1, 0], [0, g.rad * .30, -1, 0], [b * .7, g.rad * .36, -1, 0], [b * .7, g.rad * .78, -1, 0], [0, g.rad * .84, -1, 0], [0, g.rad - b, -.9, .4], [b, g.rad, -.3, 1], [L - b, g.rad, .3, 1], [L, g.rad - b, .9, .4], [L, g.rad * .84, 1, 0], [L - b * .7, g.rad * .78, 1, 0], [L - b * .7, g.rad * .36, 1, 0], [L, g.rad * .3, 1, 0], [L, 0, 1, 0]] : [[0, 0, -1, 0], [0, g.rad, -1, 0], [0, g.rad, 0, 1], [L, g.rad, 0, 1], [L, g.rad, 1, 0], [L, 0, 1, 0]];
       const at = (q, i) => { const t = i / n * Math.PI * 2, r = add(scl(e1, Math.cos(t)), e2, Math.sin(t)); return [add(add(g.A, ax, q[0]), r, q[1]), norm(add(scl(ax, q[2]), r, q[3]))]; };
       for (let k = 0; k < pr.length - 1; k++) for (let i = 0; i < n; i++) { const a = at(pr[k], i), d = at(pr[k], i + 1), e = at(pr[k + 1], i), f = at(pr[k + 1], i + 1);[a, e, d, d, e, f].forEach(w => v(w[0], w[1], c)); }
     }
@@ -318,7 +330,7 @@ varying vec3 N,W,R;varying vec2 H;varying float C,T;varying vec2 FB;uniform floa
       this.cv = cv; this.ex = ex; this.yaw = o.yaw ?? ex.yaw ?? .9; this.speed = 1; this.t = 0; this.cache = o.fix ? { fix: o.fix } : {}; this.spin = o.spin || 0; this.on = !matchMedia('(prefers-reduced-motion:reduce)').matches; this.cb = o.onLabel;
       let px = null; this.held = () => px !== null;
       cv.addEventListener('pointerdown', e => { px = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch {} });
-      cv.addEventListener('pointermove', e => { if (px === null) return; this.yaw -= (e.clientX - px) * .011; px = e.clientX; if (!this.on) this.paint(); });
+      cv.addEventListener('pointermove', e => { if (px === null) return; this.touched = 1; this.yaw -= (e.clientX - px) * .011; px = e.clientX; if (!this.on) this.paint(); });
       const up = () => px = null; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
       this.last = performance.now(); this.loop = this.loop.bind(this); this.paint(); this.raf = requestAnimationFrame(this.loop);
     }

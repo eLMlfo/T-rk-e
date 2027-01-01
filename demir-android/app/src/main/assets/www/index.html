@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Demir Defteri</title>
-<meta name="claude:search" content="Evde halter, dambıl ve ayarlı sehpayla antrenman uygulaması, tecrübeli için altı haftalık itme çekme bacak programı. Animasyonlu gerçekçi 3B insan vücuduyla hareketleri gösterir, set ve ağırlık kaydeder, dinlenme sayacı, plaka hesabı, kalori ve protein takibi, su ve kilo grafiği içerir. Kobalt mavi zemin, sarı plakalar, kırmızı çalışan kaslar. Fitness, vücut geliştirme, home workout and nutrition tracker.">
+<meta name="claude:search" content="Evde halter, dambıl ve ayarlı sehpayla antrenman uygulaması, tecrübeli için altı haftalık itme çekme bacak programı. Animasyonlu gerçekçi 3B insan vücuduyla hareketleri gösterir, set ve ağırlık kaydeder, 12 haftalık Muay Thai gölge boksu rauntları, dinlenme sayacı, plaka hesabı, kalori ve protein takibi, su ve kilo grafiği içerir. Kobalt mavi zemin, sarı plakalar, kırmızı çalışan kaslar. Fitness, vücut geliştirme, home workout and nutrition tracker.">
 <link rel="stylesheet" href="fonts.css">
 <style>
 :root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);color-scheme:light dark;--bg:light-dark(#fff,#0c1436);--card:light-dark(#eef2fd,#162150);--ink:light-dark(#101a44,#f3f5ff);--mut:light-dark(#525c85,#aeb8e0);--line:light-dark(#cfd8f3,#2b3a78);--blue:#1646c9;--act:light-dark(#1646c9,#8fb0ff);--yel:#ffd23c;--red:light-dark(#d2280f,#ff7a5f)}
@@ -38,7 +38,7 @@ section{margin-top:28px;display:grid;gap:12px}
 .item canvas,.th{width:84px;height:72px;background:var(--blue);border-radius:12px;display:block}
 .item b{font-size:18px;font-weight:600;line-height:1.2;display:block}
 nav{position:fixed;inset:auto 12px calc(10px + var(--sb));max-width:576px;margin:auto;background:var(--card);border-radius:24px;box-shadow:0 8px 28px rgba(8,18,64,.28);z-index:5}
-nav div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 nav button{height:64px;display:grid;place-items:center;align-content:center;gap:2px;font-size:13px;font-weight:500;color:var(--mut)}
 nav button[aria-current=page]{color:var(--act);font-weight:600}
 svg.i{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -75,6 +75,10 @@ ol,ul{margin:0;padding-left:22px;display:grid;gap:7px}
 .shade{position:fixed;inset:0;background:rgba(6,12,44,.6);z-index:24}.bs{position:fixed;inset:auto 0 0;max-width:600px;margin:auto;max-height:84%;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);border-radius:26px 26px 0 0;padding:0 18px calc(24px + var(--sb));z-index:25;display:grid;gap:14px;animation:up .22s ease-out}@keyframes up{from{transform:translateY(40%)}}.grab{height:30px;min-height:30px;display:grid;place-items:center}.grab::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--line)}
 .vb{display:grid;grid-template-columns:86px minmax(0,1fr) 28px;gap:10px;align-items:center;padding:5px 0;font-size:15px}.vb .bar{background:var(--line)}.vb b{text-align:right}
 .cyc{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:end;text-align:center}.cyc div{display:grid;gap:4px;align-content:end}.cyc span{background:var(--line);border-radius:8px}.cyc .on span{background:var(--act)}.cyc b{font-size:22px}.cyc p{font-size:13px;line-height:1.2;min-height:48px;overflow-wrap:anywhere}
+.today{overflow:hidden}.sheet.work:has(.rbg){background:radial-gradient(80% 45% at 50% 26%,#24357e,#0c1436 70%)}.sheet.work:has(.rbg) .wgo{background:none}.rdb{text-align:center;gap:2px}.clk{font-size:min(25vw,112px);line-height:.95;font-variant-numeric:tabular-nums}#call{font-size:31px;min-height:68px;display:grid;place-items:center;color:var(--yel)}.wgo.two{gap:10px}.work .b2{background:rgba(8,24,92,.55);color:#fff}
+.cmb{text-align:left;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cmb span{background:var(--bg);border-radius:9px;padding:5px 11px;font-weight:600}
+.wkr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:9px 14px 9px 6px;border-radius:16px;width:100%}.wkr .num{font-size:30px;text-align:center}.wkr.on{background:var(--yel);color:#101a44}.wkr.ok:not(.on){color:var(--mut)}.ttl h1{overflow-wrap:normal}
+nav button{padding:0;font-size:13px!important}
 textarea{font:inherit;color:inherit;width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px}
 </style>
 <main id="app"><div class="hero" style="min-height:70vh;display:grid;place-content:center;text-align:center"><h1>Demir Defteri</h1><p class="mut">Hazırlanıyor</p></div></main>
@@ -83,6 +87,8 @@ textarea{font:inherit;color:inherit;width:100%;border:1.5px solid var(--line);bo
 <script src="body.js"></script>
 <script src="motion.js"></script>
 <script src="data.js"></script>
+<script src="fight.js"></script>
+<script src="page.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

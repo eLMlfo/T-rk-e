@@ -51,4 +51,4 @@ jobs:
           gh release delete demir-apk -y --cleanup-tag -R "$GITHUB_REPOSITORY" || true
           gh release create demir-apk dist/DemirDefteri.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Demir Defteri 1.${{ github.run_number }} (Android)" \
-            --notes "Evde halter, dambıl ve sehpa: gerçekçi 3B vücutla 55 hareket, 6 haftalık program, set takibi, beslenme. Sürüm 1.${{ github.run_number }} — vc=${{ github.run_number }}"
+            --notes "Evde halter, dambıl ve sehpa: gerçekçi 3B vücutla 55 hareket, 6 haftalık program, 12 haftalık Muay Thai, set takibi, beslenme. Sürüm 1.${{ github.run_number }} — vc=${{ github.run_number }}"
