@@ -52,7 +52,7 @@ function fightPage(K) {
   let Y = null;
   function vidH(id) {
     if (!VID[id]) return '';
-    if (!NAT) return `<section><h3>Hocadan izle</h3><p class="mut sm">YouTube'da açılır. Uygulamada (APK) burada, kendi kendine başa sararak oynar.</p>${VID[id].map((_, i) => { const c = clip(id, i); return `<a class="item vl" href="${yurl(c)}" target="_blank" rel="noopener"><span><b>${c.n}</b><span class="mut sm">${when(c)}</span></span></a>`; }).join('')}</section>`;
+    if (!NAT) return `<div><p class="mut sm">YouTube'da açılır. Uygulamada (APK) burada, kendi kendine başa sararak oynar.</p>${VID[id].map((_, i) => { const c = clip(id, i); return `<a class="item vl" href="${yurl(c)}" target="_blank" rel="noopener"><span><b>${c.n}</b><span class="mut sm">${when(c)}</span></span></a>`; }).join('')}</div>`;
     return `<div class="vid" id="vid"><div class="vbox"><div id="yt"></div></div><p class="sm mut" id="vst" role="status"></p>
     <div class="chips">${VID[id].map((c, i) => `<button class="chip" data-a="vc" data-v="${i}" aria-pressed="${!i}">${c[3]}</button>`).join('')}</div>
     <div class="vbt"><button class="chip" data-a="vslow" aria-pressed="false">Yavaş</button><button class="chip" data-a="vsnd" aria-pressed="false">Sesli</button><button class="chip" data-a="vplay">Durdur</button></div>
@@ -92,8 +92,13 @@ function fightPage(K) {
   function vset(s, e) { const k = vk(Y.id, Y.i), m = mt(); m.vt ||= {}; if (s === null) delete m.vt[k]; else m.vt[k] = [Math.round(s * 10) / 10, Math.round(e * 10) / 10]; save('prof'); Y.c = clip(Y.id, Y.i); vwhen(); }
   const vgo = () => { Y.p.seekTo(Y.c.s, true); Y.p.playVideo(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) try { Y?.p?.pauseVideo(); } catch {} });
+  function lesson(id) {
+    const r = $('#les'); if (!r) return; try { NAT?.keepOn(true); } catch {}
+    const ls = Lesson(r, id, { snd: mt().ls ?? 1, say: t => { const k = mt().ses, q = mt().pace; mt().ses = 1; mt().pace = 0; speak(t); mt().ses = k; mt().pace = q; }, hush, onSnd: v => { mt().ls = v; save('prof'); } });
+    const d = $('#vd'); if (d && NAT) d.ontoggle = () => { if (d.open) { ls.set({ play: false }); hush(); vplay(id); } else vstop(); };
+  }
   const O = {
-    ft: ({ id }) => { const t = LK(id), a = !!KX[id]; const vh = a ? '' : vidH(id), body = `<section>${a ? `<p class="box">${t.d}</p>` : `<p class="mut">${t.th_}. ${t.g}.</p>`}<h3>Nasıl yapılır</h3><ol>${t.how.map(x => `<li>${x}</li>`).join('')}</ol></section>${a ? `<section><h3>Kâğıt sana ne söylüyor</h3><p>${t.g}</p></section>` : `<section><h3>Açığın nerede</h3><p>${t.gap}</p></section><section><h3>Arkasından ne gelir</h3><p>${t.nx}</p></section>`}`; return top(t.n) + (vh && NAT ? vh + body + `<section><h3>3B adamda</h3></section>` + K.stage(t) : K.stage(t) + vh + body); },
+    ft: ({ id }) => { const t = LK(id), a = !!KX[id]; const vh = a ? '' : vidH(id), body = `<section>${a ? `<p class="box">${t.d}</p>` : `<p class="mut">${t.th_}. ${t.g}.</p>`}<h3>Nasıl yapılır</h3><ol>${t.how.map(x => `<li>${x}</li>`).join('')}</ol></section>${a ? `<section><h3>Kâğıt sana ne söylüyor</h3><p>${t.g}</p></section>` : `<section><h3>Açığın nerede</h3><p>${t.gap}</p></section><section><h3>Arkasından ne gelir</h3><p>${t.nx}</p></section>`}`; return top(t.n) + (a ? K.stage(t) + body : `<div id="les"></div>` + body + (vh ? `<section><details class="vd" id="vd"><summary>Gerçek hocadan da izle</summary>${vh}</details></section>` : '')); },
     fc: ({ w, i }) => { const c = WKS[w].c[i]; return top('Kombinasyon') + K.stage({ id: 'combo', n: 'Kombinasyon' }, c) + `<section>${c.map((x, k) => ft(x, `${k + 1}. vuruş`)).join('')}</section>`; },
     rd() {
       const q = R.P[R.i], b = R.ph === 'rest', nx = R.P[R.i + (b ? 1 : 0)];
@@ -167,7 +172,7 @@ function fightPage(K) {
   }
   function stop() { clearInterval(iv); R = null; hush(); vstop(); }
   const act = {
-    ft(v) { vstop(); open('ft', { id: v }); if (NAT && VID[v]) vplay(v); },
+    ft(v) { vstop(); open('ft', { id: v }); if (!KX[v]) lesson(v); },
     vc(v) { if (Y) vplay(Y.id, +v); },
     vslow(v, w, b) { if (!Y) return; Y.slow = Y.slow ? 0 : 1; b.setAttribute('aria-pressed', !!Y.slow); Y.p?.setPlaybackRate?.(Y.slow ? .5 : 1); },
     vsnd(v, w, b) { if (!Y) return; Y.snd = Y.snd ? 0 : 1; b.setAttribute('aria-pressed', !!Y.snd); if (Y.snd) Y.p?.unMute?.(); else Y.p?.mute?.(); },

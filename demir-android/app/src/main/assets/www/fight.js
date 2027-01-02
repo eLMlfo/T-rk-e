@@ -1,4 +1,4 @@
-// Muay Thai: sağlak duruş, rakip +z yönünde. Hareketler gerçek insan kayıtlarıdır (mocap.js).
+// Muay Thai: sağlak duruş, rakip +z yönünde. Hareketler moves.js, anlatım lesson.js içinde.
 const FT = [
   { id: 'gar', n: 'Duruş ve gard', th: 'Jot muay', g: 'Temel', say: 'gard', yaw: 0.6, p: [], s: ['omuz', 'onbacak', 'baldir'],
     m: { seq: ['gar'], sp: 1, rest: 0.15 },
@@ -118,7 +118,7 @@ function combo(ids, sp = 1) {
 }
 
 // A4 kâğıdı çalışmaları
-const PP = /*PP*/{"jab": [0.01, 1.4, 0.98], "dir": [0.01, 1.36, 1.06], "tep": [-0.21, 1.13, 0.93], "yat": [0.01, 1.32, 0.64], "sli": [0, 1.62, 0.62]}/*PP*/;
+const PP = { jab: [.08, 1.52, 1.04], dir: [.07, 1.49, 1.09], tep: [.03, 1.04, 1.10], yat: [-.02, 1.46, .67], sli: [0, 1.5, .62] };
 const A4 = [
   { id: 'k-dok', n: 'Dokun ve çek', d: 'Jab, 3 × 20', yaw: 1.05, p: ['omuz', 'triceps'], m: { seq: ['jab'], sp: 1.25, rest: .8, x: { glove: 0, paper: PP.jab } }, how: ['Kâğıdı çene hizasında as, kolun tam açılınca parmak eklemlerin ancak değsin.', 'Amaç yırtmak değil: kâğıt "çıt" desin ve az sallansın.', 'Elin gittiğinden hızlı dönsün.'], g: 'Kâğıt çok savruluyorsa itiyorsun. Çok az sallanıyorsa kısa kalıyorsun.' },
   { id: 'k-dir', n: 'Direkt isabeti', d: 'Sağ direkt, 3 × 15', yaw: -1, p: ['omuz', 'gogus', 'kalca'], m: { seq: ['dir'], sp: 1.25, rest: .8, x: { glove: 0, paper: PP.dir } }, how: ['Kâğıdın ortasına kalemle küçük bir nokta koy.', 'Topuğunu çevirerek noktaya vur.', 'Her vuruştan sonra gardını tamamla, sonra tekrar.'], g: 'Nokta yerine kenara geliyorsa dirseğin dışa açılıyor.' },
